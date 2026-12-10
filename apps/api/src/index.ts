@@ -29,6 +29,14 @@ const dbRequired = (res: express.Response) => res.status(503).json({ error: "DAT
 const registerSchema = z.object({ username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/), email: z.string().email().max(254), password: z.string().min(10).max(128) });
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1).max(128) });
 const worldSchema = z.object({ title: z.string().trim().min(3).max(60), description: z.string().trim().max(2000).default(""), genre: z.enum(["ADVENTURE","RACING","SIMULATION","ACTION","ROLEPLAY","PUZZLE","OTHER"]).default("OTHER"), visibility: z.enum(["public","private"]).default("private") });
+
+const sceneSchema = z.object({ objects: z.array(z.object({
+  id: z.string().min(1).max(80), type: z.enum(["Block","Spawn","Light"]), name: z.string().min(1).max(80),
+  x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000), z: z.number().finite().min(-10000).max(10000),
+  sx: z.number().finite().min(0.1).max(1000), sy: z.number().finite().min(0.1).max(1000), sz: z.number().finite().min(0.1).max(1000),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/)
+})).max(2000) });
+
 const orderSchema = z.object({ amount: z.number().int().min(1000).max(1000000), productName: z.string().trim().min(1).max(80) });
 
 type UserClaims = { sub: string };
@@ -147,6 +155,20 @@ app.post("/api/v1/worlds/:id/publish", auth, async (req, res) => {
   const r=await pool.query("UPDATE worlds SET status='published',published_at=NOW(),updated_at=NOW() WHERE id=$1 AND owner_id=$2 RETURNING id,status,published_at",[req.params.id,(req as any).user.sub]);
   return r.rowCount ? res.json({world:r.rows[0]}) : res.status(404).json({error:"WORLD_NOT_FOUND"});
 });
+
+app.get("/api/v1/worlds/:id/build", auth, async (req,res) => {
+  if (!pool) return dbRequired(res);
+  const r = await pool.query("SELECT id,scene_data FROM worlds WHERE id=$1 AND owner_id=$2", [req.params.id,(req as any).user.sub]);
+  return r.rowCount ? res.json({ worldId:r.rows[0].id, scene:r.rows[0].scene_data }) : res.status(404).json({error:"WORLD_NOT_FOUND"});
+});
+app.put("/api/v1/worlds/:id/build", auth, async (req,res) => {
+  if (!pool) return dbRequired(res);
+  const parsed=sceneSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({error:"INVALID_SCENE",details:parsed.error.flatten()});
+  const r=await pool.query("UPDATE worlds SET scene_data=$3::jsonb,updated_at=NOW() WHERE id=$1 AND owner_id=$2 RETURNING id,updated_at", [req.params.id,(req as any).user.sub,JSON.stringify({version:1,objects:parsed.data.objects})]);
+  return r.rowCount ? res.json({worldId:r.rows[0].id,updatedAt:r.rows[0].updated_at}) : res.status(404).json({error:"WORLD_NOT_FOUND"});
+});
+
 app.get("/api/v1/worlds/:id/messages", auth, async (req,res) => {
   if (!pool) return dbRequired(res);
   const r=await pool.query("SELECT m.id,m.body,m.created_at,u.username FROM world_messages m JOIN users u ON u.id=m.user_id WHERE m.world_id=$1 ORDER BY m.created_at DESC LIMIT 100",[req.params.id]);
