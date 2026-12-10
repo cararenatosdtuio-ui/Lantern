@@ -112,6 +112,7 @@ export default function Home() {
       <View style={s.topRight}>
         {!compact && <Pressable style={s.downloadLink} onPress={()=>go("/download")}><Ionicons name="download-outline" size={17} color="#C8B9DA"/><Text style={s.downloadText}>앱 다운로드</Text></Pressable>}
         <Pressable style={s.loginButton} onPress={()=>go("/wallet")}><Text style={s.loginText}>LC 지갑</Text></Pressable>
+        <Pressable style={s.loginButton} onPress={()=>go("/account")}><Text style={s.loginText}>내 계정</Text></Pressable>
         <Pressable style={s.loginButton} onPress={()=>go("/auth")}><Text style={s.loginText}>로그인</Text></Pressable>
         <Pressable style={s.joinButton} onPress={()=>go("/auth")}><Text style={s.joinText}>무료로 시작</Text></Pressable>
       </View>
@@ -195,7 +196,7 @@ export default function Home() {
           <View style={s.creatorCopy}><Text style={s.creatorEyebrow}>BUILT BY YOU</Text><Text style={s.creatorTitle}>다음 월드의 주인공은 바로 너야.</Text><Text style={s.creatorDesc}>LANTERN Studio에서 아이디어를 3D 공간으로 만들어 보세요.</Text></View>
           <Pressable style={s.creatorButton} onPress={()=>go("/studio")}><Text style={s.creatorButtonText}>Studio 열기</Text><Ionicons name="arrow-forward" size={16} color="#21152E"/></Pressable>
         </View>
-        <View style={s.footer}><Brand/><Text style={s.footerCopy}>상상은 여기서 세계가 됩니다.</Text><View style={s.footerLinks}><Pressable onPress={()=>go("/community")}><Text style={s.footerLink}>커뮤니티</Text></Pressable><Pressable onPress={()=>go("/download")}><Text style={s.footerLink}>다운로드</Text></Pressable><Pressable onPress={()=>go("/studio")}><Text style={s.footerLink}>Studio</Text></Pressable></View><Text style={s.copyright}>© 2026 LANTERN. ALL RIGHTS RESERVED.</Text></View>
+        <View style={s.footer}><Brand/><Text style={s.footerCopy}>상상은 여기서 세계가 됩니다.</Text><View style={s.footerLinks}><Pressable onPress={()=>go("/community")}><Text style={s.footerLink}>커뮤니티</Text></Pressable><Pressable onPress={()=>go("/download")}><Text style={s.footerLink}>다운로드</Text></Pressable><Pressable onPress={()=>go("/studio")}><Text style={s.footerLink}>Studio</Text></Pressable><Pressable onPress={()=>go("/account")}><Text style={s.footerLink}>내 계정</Text></Pressable></View><Text style={s.copyright}>© 2026 LANTERN. ALL RIGHTS RESERVED.</Text></View>
       </ScrollView>
     </View>
     {compact&&<View style={s.mobileNav}>
