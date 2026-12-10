@@ -38,7 +38,7 @@ export default function AccountScreen(){
    const response=await fetch(API+"/api/v1/me",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({displayName:displayName.trim(),bio})});
    const data=await response.json();
    if(!response.ok)throw new Error(data.message||data.error||"프로필을 저장하지 못했어요.");
-   setProfile(data.user);Alert.alert("저장 완료","프로필이 LANTERN 계정에 저장됐어요.");
+   setProfile((current)=>current?{...current,...data.user}:data.user);Alert.alert("저장 완료","프로필이 LANTERN 계정에 저장됐어요.");
   }catch(e:any){setError(e.message||"프로필을 저장하지 못했어요.");}
   finally{setSaving(false);}
  }
