@@ -4,8 +4,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 export type RuntimeObject = {
-  id: string; type: "Block" | "Sphere" | "Cylinder" | "Cone" | "Wedge" | "Plane" | "Spawn" | "Light"; name: string;
-  x: number; y: number; z: number; sx: number; sy: number; sz: number; rx?:number; ry?:number; rz?:number; color: string;
+  id: string; type: "Baseplate" | "Block" | "Sphere" | "Cylinder" | "Cone" | "Wedge" | "Plane" | "Spawn" | "Light"; name: string;
+  x: number; y: number; z: number; sx: number; sy: number; sz: number; rx?:number; ry?:number; rz?:number; color: string; roughness?:number;metalness?:number;opacity?:number;
 };
 type Props = { objects: RuntimeObject[] };
 
@@ -90,7 +90,7 @@ export default function WorldRuntime({ objects }: Props) {
         const isSpawn = item.type === "Spawn";
         const isLight = item.type === "Light";
         const geometry = isSpawn
-          ? new THREE.CylinderGeometry(Math.max(item.sx, item.sz) * 0.5, Math.max(item.sx, item.sz) * 0.5, 0.18, 28)
+          ? new THREE.CylinderGeometry(0.5,0.5,0.12,28)
           : isLight || item.type === "Sphere" ? new THREE.SphereGeometry(0.5, 28, 20)
           : item.type === "Cylinder" ? new THREE.CylinderGeometry(0.5, 0.5, 1, 28)
           : item.type === "Cone" || item.type === "Wedge" ? new THREE.ConeGeometry(0.58, 1, item.type === "Wedge" ? 4 : 28)
@@ -110,6 +110,14 @@ export default function WorldRuntime({ objects }: Props) {
         mesh.receiveShadow = true;
         mesh.userData.objectId = item.id;
         world.add(mesh);
+        if(item.type==="Baseplate"){
+          const divisions=Math.max(4,Math.round(Math.min(item.sx,item.sz)/4));
+          const plateGrid=new THREE.GridHelper(Math.min(item.sx,item.sz),divisions,"#40596D","#7891A2");
+          plateGrid.position.set(item.x,item.y+item.sy/2+.012,item.z);
+          const gridMaterials=Array.isArray(plateGrid.material)?plateGrid.material:[plateGrid.material];
+          gridMaterials.forEach(m=>{m.transparent=true;m.opacity=.62;});
+          world.add(plateGrid);
+        }
         if (isLight) {
           const lamp = new THREE.PointLight(item.color, 13, 12);
           lamp.position.copy(mesh.position);
