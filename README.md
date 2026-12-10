@@ -13,7 +13,7 @@ LANTERN is an independent game discovery, creation, and community platform targe
 - Friends and world message history.
 - World drafts, editing metadata, and publishing state.
 - Avatar preset/color editor, creator marketplace, LC purchases, inventory, community comments, player search and friend requests are connected to the shared account APIs.
-- LANTERN Studio edits block/spawn/light scenes, stores immutable revisions and publishes the saved scene.
+- LANTERN Studio is also a separate Expo app project (`apps/studio`) for Web, Android, and iOS, with its own app name, URL scheme, package/bundle identifiers, launcher iconography, and build profiles. It reuses the shared Studio editor and LANTERN account/project APIs. The main LANTERN app retains a Studio entry point.
 - Published scenes can be explored in a basic web 3D preview with keyboard movement/jump and in a touch-operated mobile preview; this is not yet a general-purpose multiplayer scripting runtime.
 - **Payments: Korean won bank transfer only.** LANTERN COIN (LC) wallet and ledger APIs are implemented; automatic bank-deposit reconciliation and PG checkout are not enabled.
 
@@ -26,7 +26,8 @@ LANTERN is an independent game discovery, creation, and community platform targe
 ## Repository structure
 
 ```
-apps/app/                 Shared Web / Android / iOS client
+apps/app/                 Main LANTERN Web / Android / iOS client
+apps/studio/              Standalone LANTERN Studio app (Web / Android / iOS)
 apps/api/                 Express API
 apps/api/migrations/      PostgreSQL schema migrations
 packages/shared/          Shared TypeScript contracts
@@ -43,6 +44,7 @@ Requirements: Node.js 20+, npm 10+, Docker Desktop (for local PostgreSQL).
 3. Copy `apps/api/.env.example` to `apps/api/.env`, set strong random secrets, and set bank account details only in the private deployment environment.
 4. Start API: `npm run api`
 5. Start app: `npm run web`
+6. Start standalone Studio: `npm run studio` (or `npm run studio:web`, `npm run studio:android`, `npm run studio:ios`).
 
 Android development requires Android Studio/Android SDK. Native iOS builds require macOS and Xcode.
 
@@ -83,5 +85,6 @@ The current code is not a complete production release. The 3D player is a basic 
 
 - Web: deployed from `apps/app` to Render static hosting.
 - Windows: Electron desktop wrapper. Run the `LANTERN Windows desktop build` GitHub Action, or push a `desktop-v0.2.0` tag to build and publish a Windows installer.
-- Android/iOS: Expo EAS profiles are defined in `apps/app/eas.json`. Native signed builds and store releases require an EAS project, signing credentials, and store developer accounts.
+- Android/iOS main app: Expo EAS profiles are defined in `apps/app/eas.json`.
+- Standalone Studio: separate Expo project at `apps/studio`, with EAS profiles in `apps/studio/eas.json`. Native signed builds and store releases require an EAS project, signing credentials, and store developer accounts.
 - The Windows wrapper currently loads the hosted web client; it is not yet a standalone native 3D game runtime.
