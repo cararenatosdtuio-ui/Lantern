@@ -25,7 +25,7 @@ export default function AvatarScreen(){
       <Text style={s.panelEyebrow}>LIVE PREVIEW</Text><Text style={s.previewName}>{selected.name}</Text>
       <View style={s.avatarStage}>
        <View style={s.avatarShadow}/>
-       {preset!=="newbie"&&<View style={[s.avatarHair,{backgroundColor:colors.hair}]}/ >}
+       {preset!=="newbie"&&<View style={[s.avatarHair,{backgroundColor:colors.hair}]} />}
        <View style={[s.avatarHead,preset==="newbie"&&s.newbieHead,{backgroundColor:colors.accent}]}>
         <View style={s.eyes}><View style={s.eye}/><View style={s.eye}/></View><View style={s.smile}/>
        </View>
