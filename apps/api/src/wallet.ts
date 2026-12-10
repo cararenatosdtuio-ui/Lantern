@@ -78,6 +78,9 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
     if (!pool) return unavailable(res);
     const allowedOrigin = new URL(process.env.SITE_ORIGIN || "https://lantern-platform.onrender.com").origin;
     if (req.get("origin") !== allowedOrigin) return res.status(403).json({ error: "SITE_CHECKOUT_ONLY" });
+    if (!process.env.TRANSFER_BANK_NAME || !process.env.TRANSFER_ACCOUNT_NUMBER || !process.env.TRANSFER_ACCOUNT_HOLDER) {
+      return res.status(503).json({ error: "PAYMENT_METHOD_NOT_CONFIGURED", message: "토스 결제 키 또는 수취 계좌가 설정되지 않았어요." });
+    }
     const parsed = topupSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "INVALID_PACKAGE" });
     const selected = packages[parsed.data.packageCode];
