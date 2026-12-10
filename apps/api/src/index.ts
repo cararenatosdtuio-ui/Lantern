@@ -11,6 +11,7 @@ import { Pool } from "pg";
 import { z } from "zod";
 import { registerWalletRoutes } from "./wallet.js";
 import { registerPlatformFeatureRoutes } from "./platform-features.js";
+import { registerRewardCodeRoutes } from "./reward-codes.js";
 
 const app = express();
 const port = Number(process.env.API_PORT || 4000);
@@ -405,6 +406,7 @@ app.post("/api/v1/admin/payments/:id/confirm", admin, async (req,res) => {
 });
 registerWalletRoutes(app, pool, auth, admin);
 registerPlatformFeatureRoutes(app, pool, auth, admin);
+registerRewardCodeRoutes(app, pool, auth, admin);
 app.use((_req,res)=>res.status(404).json({error:"NOT_FOUND"}));
 async function bootstrapDeveloperAccount() {
   if (!pool) return;
