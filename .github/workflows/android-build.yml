@@ -28,30 +28,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Generate Android native project
         working-directory: apps/app
-        run: npx expo prebuild --platform android --no-install --non-interactive
-      - name: Link Expo Gradle plugin in the monorepo
-        working-directory: apps/app/android
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          path = Path("settings.gradle")
-          source = path.read_text()
-          if "expo-gradle-plugin" not in source:
-              marker = "pluginManagement {"
-              start = source.index(marker) + len(marker)
-              plugin = """
-              def expoPluginsPath = new File(
-                  providers.exec {
-                      workingDir(rootDir)
-                      commandLine("node", "--print", "require.resolve('expo-modules-autolinking/package.json', { paths: [require.resolve('expo/package.json')] })")
-                  }.standardOutput.asText.get().trim(),
-                  "../android/expo-gradle-plugin"
-              ).absolutePath
-              includeBuild(expoPluginsPath)
-          """
-              source = source[:start] + plugin + source[start:]
-              path.write_text(source)
-          PY
+        run: CI=1 npx expo prebuild --platform android --no-install
       - name: Build installable debug APK
         working-directory: apps/app/android
         run: |
