@@ -28,7 +28,6 @@ export default function WorldRuntime({ objects }: Props) {
     scene.background = new THREE.Color("#10101b");
     scene.fog = new THREE.Fog("#10101b", 42, 125);
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 250);
-    camera.position.set(8, 8, 11);
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
@@ -71,6 +70,7 @@ export default function WorldRuntime({ objects }: Props) {
     );
     const spawnPoint = latest.current.find((item) => item.type === "Spawn");
     player.position.set(spawnPoint?.x ?? 0, 0.95, spawnPoint?.z ?? 0);
+    camera.position.set((spawnPoint?.x ?? 0) + 8, 8, (spawnPoint?.z ?? 0) + 11);
     player.castShadow = true;
     scene.add(player);
 
