@@ -328,7 +328,7 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
   });
 
   // Groups: creation costs 10 LC; developer accounts are unlimited.
-  const groupInput = z.object({ name: z.string().trim().min(3).max(40).regex(/^[\\p{L}\\p{N} _-]+$/u), description: z.string().trim().max(300).default("") });
+  const groupInput = z.object({ name: z.string().trim().min(3).max(40).regex(/^[\p{L}\p{N} _-]+$/u), description: z.string().trim().max(300).default("") });
   app.get("/api/v1/groups", auth, async (req,res) => {
     if (!pool) return db(res);
     const r=await pool.query(
@@ -337,6 +337,57 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
         EXISTS(SELECT 1 FROM lantern_group_members mine WHERE mine.group_id=g.id AND mine.user_id=$1) AS is_member
        FROM lantern_groups g ORDER BY g.created_at DESC LIMIT 100`,[uid(req)]);
     return res.json({items:r.rows});
+  });
+  app.get("/api/v1/groups/:id", auth, async (req,res) => {
+    if (!pool) return db(res);
+    const r=await pool.query(
+      `SELECT g.id,g.name,g.description,g.owner_id,g.verified_at,g.created_at,
+        u.username AS owner_username,u.display_name AS owner_display_name,
+        (SELECT COUNT(*)::int FROM lantern_group_members m WHERE m.group_id=g.id) AS member_count,
+        EXISTS(SELECT 1 FROM lantern_group_members mine WHERE mine.group_id=g.id AND mine.user_id=$2) AS is_member,
+        COALESCE((SELECT mine.role FROM lantern_group_members mine WHERE mine.group_id=g.id AND mine.user_id=$2),'') AS my_role
+       FROM lantern_groups g JOIN users u ON u.id=g.owner_id WHERE g.id=$1`,
+      [req.params.id,uid(req)]);
+    return r.rowCount ? res.json({group:r.rows[0]}) : res.status(404).json({error:"GROUP_NOT_FOUND"});
+  });
+  app.get("/api/v1/groups/:id/members", auth, async (req,res) => {
+    if (!pool) return db(res);
+    const exists=await pool.query("SELECT id FROM lantern_groups WHERE id=$1",[req.params.id]);
+    if (!exists.rowCount) return res.status(404).json({error:"GROUP_NOT_FOUND"});
+    const r=await pool.query(
+      `SELECT u.id,u.username,u.display_name,u.verified_at,m.role,m.joined_at
+       FROM lantern_group_members m JOIN users u ON u.id=m.user_id
+       WHERE m.group_id=$1 ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,m.joined_at ASC`,
+      [req.params.id]);
+    return res.json({items:r.rows});
+  });
+  app.get("/api/v1/groups/:id/worlds", auth, async (req,res) => {
+    if (!pool) return db(res);
+    const exists=await pool.query("SELECT id FROM lantern_groups WHERE id=$1",[req.params.id]);
+    if (!exists.rowCount) return res.status(404).json({error:"GROUP_NOT_FOUND"});
+    const r=await pool.query(
+      `SELECT w.id,w.title,w.description,w.genre,w.status,w.visibility,w.created_at,
+        u.username AS creator,u.verified_at AS creator_verified_at
+       FROM worlds w JOIN users u ON u.id=w.owner_id
+       WHERE w.group_id=$1 AND w.status<>'archived'
+       ORDER BY w.created_at DESC LIMIT 100`,
+      [req.params.id]);
+    return res.json({items:r.rows});
+  });
+  app.post("/api/v1/groups/:id/join", auth, async (req,res) => {
+    if (!pool) return db(res);
+    const exists=await pool.query("SELECT id FROM lantern_groups WHERE id=$1",[req.params.id]);
+    if (!exists.rowCount) return res.status(404).json({error:"GROUP_NOT_FOUND"});
+    await pool.query("INSERT INTO lantern_group_members(group_id,user_id,role) VALUES($1,$2,'member') ON CONFLICT(group_id,user_id) DO NOTHING",[req.params.id,uid(req)]);
+    return res.status(200).json({joined:true});
+  });
+  app.delete("/api/v1/groups/:id/membership", auth, async (req,res) => {
+    if (!pool) return db(res);
+    const member=await pool.query("SELECT role FROM lantern_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,uid(req)]);
+    if (!member.rowCount) return res.status(404).json({error:"GROUP_MEMBERSHIP_NOT_FOUND"});
+    if (member.rows[0].role==="owner") return res.status(409).json({error:"GROUP_OWNER_CANNOT_LEAVE"});
+    await pool.query("DELETE FROM lantern_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,uid(req)]);
+    return res.json({left:true});
   });
   app.post("/api/v1/groups", auth, async (req,res) => {
     if (!pool) return db(res);
