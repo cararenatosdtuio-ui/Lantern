@@ -21,8 +21,8 @@
     },
     "web": {
       "bundler": "metro",
-      "name": "LANTERN",
-      "description": "LANTERN - Create, play and connect in worlds made by creators."
+      "name": "LANTERN 1217",
+      "description": "LANTERN 1217 — Create, play and connect in 3D worlds made by creators."
     },
     "plugins": [
       "expo-router"
