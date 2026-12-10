@@ -172,5 +172,182 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
     }
   });
 
+  // Payment availability is server-controlled; public client key is never confused with a secret.
+  app.get("/api/v1/wallet/payment-options", auth, async (_req, res) => {
+    return res.json({
+      website: {
+        tossPayments: Boolean(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY),
+        bankTransfer: Boolean(process.env.TRANSFER_BANK_NAME && process.env.TRANSFER_ACCOUNT_NUMBER && process.env.TRANSFER_ACCOUNT_HOLDER)
+      },
+      native: {
+        storeBillingRequired: true,
+        googlePlayBillingConfigured: false,
+        appleInAppPurchaseConfigured: false
+      }
+    });
+  });
+
+  // Creates a server-priced Toss order. Client-supplied totals are never trusted.
+  app.post("/api/v1/wallet/toss-orders", auth, async (req, res) => {
+    if (!pool) return unavailable(res);
+    const allowedOrigin = new URL(process.env.SITE_ORIGIN || "https://lantern-platform.onrender.com").origin;
+    if (req.get("origin") !== allowedOrigin) return res.status(403).json({ error: "WEBSITE_CHECKOUT_ONLY" });
+    const clientKey = process.env.TOSS_CLIENT_KEY;
+    if (!clientKey || !process.env.TOSS_SECRET_KEY) return res.status(503).json({ error: "TOSS_PAYMENTS_NOT_CONFIGURED" });
+    const parsed = topupSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "INVALID_PACKAGE" });
+    const selected = packages[parsed.data.packageCode];
+    const bonusCoins = Math.floor(selected.coins / 5);
+    const totalCoins = selected.coins + bonusCoins;
+    const user = await pool.query("SELECT payment_customer_key FROM users WHERE id=$1", [userId(req)]);
+    if (!user.rowCount) return res.status(404).json({ error: "USER_NOT_FOUND" });
+    const created = await pool.query(
+      `INSERT INTO coin_topup_orders
+       (user_id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,payment_provider,status)
+       VALUES($1,$2,$3,$4,$5,$6,'website','toss','pending')
+       RETURNING id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,payment_provider,status,created_at`,
+      [userId(req), parsed.data.packageCode, selected.amountKrw, totalCoins, selected.coins, bonusCoins]
+    );
+    const row = created.rows[0];
+    return res.status(201).json({
+      order: {
+        ...row,
+        amount_krw: Number(row.amount_krw),
+        coins: Number(row.coins),
+        base_coins: Number(row.base_coins),
+        bonus_coins: Number(row.bonus_coins)
+      },
+      toss: {
+        clientKey,
+        customerKey: String(user.rows[0].payment_customer_key),
+        orderId: String(row.id),
+        orderName: `LANTERN LC ${Number(row.coins).toLocaleString("en-US")}`
+      }
+    });
+  });
+
+  // Confirms the provider-side payment, checks the server-stored amount, then credits LC once.
+  app.post("/api/v1/wallet/toss-confirm", auth, async (req, res) => {
+    if (!pool) return unavailable(res);
+    const parsed = z.object({
+      orderId: z.string().uuid(),
+      paymentKey: z.string().min(1).max(200),
+      amount: z.number().int().positive()
+    }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "INVALID_PAYMENT_CONFIRMATION" });
+    const secretKey = process.env.TOSS_SECRET_KEY;
+    if (!secretKey) return res.status(503).json({ error: "TOSS_PAYMENTS_NOT_CONFIGURED" });
+
+    const found = await pool.query(
+      "SELECT id,user_id,amount_krw,coins,status,payment_provider,payment_key FROM coin_topup_orders WHERE id=$1 AND user_id=$2",
+      [parsed.data.orderId, userId(req)]
+    );
+    if (!found.rowCount) return res.status(404).json({ error: "TOPUP_ORDER_NOT_FOUND" });
+    const order = found.rows[0];
+    if (order.payment_provider !== "toss") return res.status(409).json({ error: "PAYMENT_PROVIDER_MISMATCH" });
+    if (Number(order.amount_krw) !== parsed.data.amount) return res.status(409).json({ error: "PAYMENT_AMOUNT_MISMATCH" });
+    if (order.status === "paid") {
+      if (order.payment_key !== parsed.data.paymentKey) return res.status(409).json({ error: "ORDER_ALREADY_PAID" });
+      const account = await pool.query("SELECT balance FROM wallet_accounts WHERE user_id=$1", [userId(req)]);
+      return res.json({ paid: true, duplicate: true, orderId: order.id, balance: Number(account.rows[0]?.balance || 0) });
+    }
+    if (order.status !== "pending") return res.status(409).json({ error: "ORDER_NOT_PAYABLE" });
+
+    const authHeader = "Basic " + Buffer.from(secretKey + ":").toString("base64");
+    let payment: any = null;
+    let providerError = "TOSS_CONFIRM_FAILED";
+    try {
+      const response = await fetch("https://api.tosspayments.com/v1/payments/confirm", {
+        method: "POST",
+        headers: { Authorization: authHeader, "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentKey: parsed.data.paymentKey, orderId: order.id, amount: Number(order.amount_krw) })
+      });
+      payment = await response.json();
+      if (!response.ok) {
+        providerError = payment?.code || providerError;
+        payment = null;
+      }
+    } catch {
+      providerError = "TOSS_PROVIDER_UNAVAILABLE";
+    }
+
+    // A network interruption can happen after Toss has accepted the confirmation.
+    // Query by paymentKey before reporting failure so users can safely retry.
+    if (!payment) {
+      try {
+        const response = await fetch("https://api.tosspayments.com/v1/payments/" + encodeURIComponent(parsed.data.paymentKey), {
+          headers: { Authorization: authHeader }
+        });
+        const queried = await response.json();
+        if (response.ok && queried?.status === "DONE") payment = queried;
+      } catch { /* a later client retry may recover */ }
+    }
+    if (!payment || payment.status !== "DONE" || payment.orderId !== order.id || Number(payment.totalAmount) !== Number(order.amount_krw)) {
+      return res.status(402).json({ error: providerError, message: "결제 승인 정보를 확인하지 못했어요. 주문 내역을 새로고침한 뒤 다시 확인해 주세요." });
+    }
+
+    try {
+      const credited = await withTransaction(pool, async client => {
+        const locked = await client.query("SELECT * FROM coin_topup_orders WHERE id=$1 AND user_id=$2 FOR UPDATE", [order.id, userId(req)]);
+        if (!locked.rowCount) throw new Error("TOPUP_ORDER_NOT_FOUND");
+        const current = locked.rows[0];
+        if (current.status === "paid") {
+          if (current.payment_key !== parsed.data.paymentKey) throw new Error("ORDER_ALREADY_PAID");
+          const currentWallet = await client.query("SELECT balance FROM wallet_accounts WHERE user_id=$1", [userId(req)]);
+          return { duplicate: true, balance: Number(currentWallet.rows[0]?.balance || 0) };
+        }
+        if (current.status !== "pending" || Number(current.amount_krw) !== Number(payment.totalAmount)) throw new Error("ORDER_STATE_CHANGED");
+        await client.query("INSERT INTO wallet_accounts(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING", [userId(req)]);
+        const account = await client.query("SELECT balance FROM wallet_accounts WHERE user_id=$1 FOR UPDATE", [userId(req)]);
+        const nextBalance = Number(account.rows[0].balance) + Number(current.coins);
+        await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1", [userId(req), nextBalance]);
+        await client.query(
+          `INSERT INTO wallet_ledger(user_id,kind,amount,balance_after,reference_type,reference_id,description,idempotency_key)
+           VALUES($1,'topup',$2,$3,'topup_order',$4,$5,$6)`,
+          [userId(req), current.coins, nextBalance, current.id, "Toss Payments 사이트 충전 (+20% 보너스)", "topup:toss:" + current.id]
+        );
+        await client.query(
+          `UPDATE coin_topup_orders
+           SET status='paid',paid_at=NOW(),approved_at=NOW(),payment_key=$2,payment_method=$3,receipt_url=$4
+           WHERE id=$1`,
+          [current.id, parsed.data.paymentKey, String(payment.method || "Toss Payments").slice(0,40), payment.receipt?.url || null]
+        );
+        await client.query(
+          "INSERT INTO payment_audit_events(order_id,provider,event_type,provider_event_id,payload) VALUES($1,'toss','payment_confirmed',$2,$3::jsonb) ON CONFLICT(provider,provider_event_id) DO NOTHING",
+          [current.id, parsed.data.paymentKey, JSON.stringify({ status: payment.status, totalAmount: payment.totalAmount, method: payment.method })]
+        );
+        return { duplicate: false, balance: nextBalance };
+      });
+      return res.json({ paid: true, orderId: order.id, coins: Number(order.coins), ...credited });
+    } catch (error: any) {
+      if (error.message === "ORDER_ALREADY_PAID") return res.status(409).json({ error: error.message });
+      if (error.message === "TOPUP_ORDER_NOT_FOUND") return res.status(404).json({ error: error.message });
+      return res.status(409).json({ error: "PAYMENT_CREDIT_RETRY", message: "결제 승인은 확인됐지만 잔액 반영이 끝나지 않았어요. 같은 주문으로 다시 확인해 주세요." });
+    }
+  });
+
+  app.post("/api/v1/wallet/topups/:id/cancel", auth, async (req, res) => {
+    if (!pool) return unavailable(res);
+    const r = await pool.query(
+      "UPDATE coin_topup_orders SET status='cancelled' WHERE id=$1 AND user_id=$2 AND status='pending' AND payment_provider='bank_transfer' RETURNING id,status",
+      [req.params.id, userId(req)]
+    );
+    return r.rowCount ? res.json({ order: r.rows[0] }) : res.status(404).json({ error: "PENDING_TOPUP_NOT_FOUND" });
+  });
+
+  app.get("/api/v1/admin/wallet/topups", admin, async (req, res) => {
+    if (!pool) return unavailable(res);
+    const status = typeof req.query.status === "string" ? req.query.status : "pending";
+    if (!["pending","paid","cancelled","refunded"].includes(status)) return res.status(400).json({ error: "INVALID_STATUS" });
+    const r = await pool.query(
+      `SELECT o.id,o.user_id,u.username,u.email,o.package_code,o.amount_krw,o.coins,o.base_coins,o.bonus_coins,
+       o.purchase_channel,o.payment_provider,o.payment_method,o.status,o.created_at,o.paid_at
+       FROM coin_topup_orders o JOIN users u ON u.id=o.user_id
+       WHERE o.status=$1 ORDER BY o.created_at ASC LIMIT 200`,
+      [status]
+    );
+    return res.json({ items: r.rows.map((row:any)=>({...row,amount_krw:Number(row.amount_krw),coins:Number(row.coins),base_coins:Number(row.base_coins),bonus_coins:Number(row.bonus_coins)})) });
+  });
+
   // Explicitly no cash-out, user-to-user transfer, or conversion routes exist.
 }
