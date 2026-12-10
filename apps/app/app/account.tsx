@@ -54,7 +54,7 @@ export default function AccountScreen(){
    {busy?<View style={s.loading}><ActivityIndicator color="#B98AFF"/><Text style={s.note}>계정 정보를 불러오는 중...</Text></View>:!token||!profile?<View style={s.panel}><Text style={s.panelTitle}>로그인이 필요해요.</Text><Text style={s.note}>계정에 로그인하면 프로필과 제작물을 관리할 수 있어요.</Text><Pressable style={s.primary} onPress={()=>router.push("/auth" as never)}><Text style={s.primaryText}>로그인 / 회원가입</Text></Pressable></View>:<>
     <View style={s.hero}>
      <View style={s.avatar}><Text style={s.avatarLetter}>{(profile.display_name||profile.username||"L").slice(0,1).toUpperCase()}</Text></View>
-     <View style={{flex:1}}><View style={{flexDirection:"row",alignItems:"center"}}><Text style={s.display}>{profile.display_name||profile.username}</Text>{profile.verified_at&&<VerifiedBadge size={17}/>}</View><Text style={s.handle}>@{profile.username}</Text><Text style={s.role}>{profile.role==="developer"?"LANTERN DEVELOPER":"LANTERN MEMBER"}</Text></View>
+     <View style={{flex:1}}><View style={{flexDirection:"row",alignItems:"center"}}><Text style={s.display}>{profile.display_name||profile.username}</Text>{(profile.verified_at||profile.role==="developer"||profile.role==="admin")&&<VerifiedBadge size={17}/>}</View><Text style={s.handle}>@{profile.username}</Text><Text style={s.role}>{profile.role==="developer"?"LANTERN DEVELOPER":"LANTERN MEMBER"}</Text></View>
     </View>
     <View style={s.panel}>
      <Text style={s.panelTitle}>프로필 편집</Text>
