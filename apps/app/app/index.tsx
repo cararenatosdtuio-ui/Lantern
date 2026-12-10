@@ -72,9 +72,11 @@ export default function Home() {
         <Pressable style={s.topLinkActive}><Text style={s.topLinkActiveText}>둘러보기</Text></Pressable>
         <Pressable onPress={()=>go("/studio")}><Text style={s.topLink}>제작 스튜디오</Text></Pressable>
         <Pressable onPress={()=>go("/community")}><Text style={s.topLink}>커뮤니티</Text></Pressable>
+        <Pressable onPress={()=>go("/wallet")}><Text style={s.topLink}>LC 지갑</Text></Pressable>
       </View>}
       <View style={s.topRight}>
         {!compact && <Pressable style={s.downloadLink} onPress={()=>go("/download")}><Ionicons name="download-outline" size={17} color="#C8B9DA"/><Text style={s.downloadText}>앱 다운로드</Text></Pressable>}
+        <Pressable style={s.loginButton} onPress={()=>go("/wallet")}><Text style={s.loginText}>LC 지갑</Text></Pressable>
         <Pressable style={s.loginButton} onPress={()=>go("/auth")}><Text style={s.loginText}>로그인</Text></Pressable>
         <Pressable style={s.joinButton} onPress={()=>go("/auth")}><Text style={s.joinText}>무료로 시작</Text></Pressable>
       </View>
@@ -90,6 +92,7 @@ export default function Home() {
         <Text style={s.sideLabel}>CREATE</Text>
         <Pressable style={s.sideItem} onPress={()=>go("/studio")}><Ionicons name="cube-outline" size={19} color="#92889F"/><Text style={s.sideText}>Studio 열기</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/community")}><Ionicons name="chatbubbles-outline" size={19} color="#92889F"/><Text style={s.sideText}>크리에이터</Text></Pressable>
+        <Pressable style={s.sideItem} onPress={()=>go("/wallet")}><Ionicons name="wallet-outline" size={19} color="#92889F"/><Text style={s.sideText}>LC 지갑</Text></Pressable>
         <View style={s.sidebarBottom}>
           <View style={s.sidebarPromo}><Ionicons name="rocket-outline" size={22} color="#D2B3FF"/><Text style={s.promoTitle}>너의 세계를 시작해</Text><Text style={s.promoBody}>아이디어를 월드로 만들어 보세요.</Text><Pressable onPress={()=>go("/studio")} style={s.promoButton}><Text style={s.promoButtonText}>만들기 시작</Text></Pressable></View>
           <Text style={s.sideFoot}>LANTERN © 2026</Text>
