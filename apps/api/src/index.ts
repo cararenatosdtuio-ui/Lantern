@@ -7,6 +7,7 @@ import jwt from "jsonwebtoken";
 import { Pool } from "pg";
 import { z } from "zod";
 import { registerWalletRoutes } from "./wallet.js";
+import { registerPlatformFeatureRoutes } from "./platform-features.js";
 
 const app = express();
 const port = Number(process.env.API_PORT || 4000);
@@ -201,5 +202,6 @@ app.post("/api/v1/admin/payments/:id/confirm", admin, async (req,res) => {
   return r.rowCount ? res.json({order:r.rows[0]}) : res.status(404).json({error:"PENDING_ORDER_NOT_FOUND"});
 });
 registerWalletRoutes(app, pool, auth, admin);
+registerPlatformFeatureRoutes(app, pool, auth, admin);
 app.use((_req,res)=>res.status(404).json({error:"NOT_FOUND"}));
 app.listen(port,"0.0.0.0",()=>console.log(`LANTERN API listening on :${port}`));
