@@ -326,4 +326,104 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
     );
     return r.rowCount ? res.json({ report: r.rows[0] }) : res.status(404).json({ error: "REPORT_NOT_FOUND" });
   });
+
+  // Groups: creation costs 10 LC; developer accounts are unlimited.
+  const groupInput = z.object({ name: z.string().trim().min(3).max(40).regex(/^[\\p{L}\\p{N} _-]+$/u), description: z.string().trim().max(300).default("") });
+  app.get("/api/v1/groups", auth, async (req,res) => {
+    if (!pool) return db(res);
+    const r=await pool.query(
+      `SELECT g.id,g.name,g.description,g.owner_id,g.verified_at,g.created_at,
+        (SELECT COUNT(*)::int FROM lantern_group_members m WHERE m.group_id=g.id) AS member_count,
+        EXISTS(SELECT 1 FROM lantern_group_members mine WHERE mine.group_id=g.id AND mine.user_id=$1) AS is_member
+       FROM lantern_groups g ORDER BY g.created_at DESC LIMIT 100`,[uid(req)]);
+    return res.json({items:r.rows});
+  });
+  app.post("/api/v1/groups", auth, async (req,res) => {
+    if (!pool) return db(res);
+    const parsed=groupInput.safeParse(req.body);
+    if(!parsed.success) return res.status(400).json({error:"INVALID_GROUP"});
+    try {
+      const group=await tx(pool,async client=>{
+        const profile=await client.query("SELECT role FROM users WHERE id=$1 FOR UPDATE",[uid(req)]);
+        const unlimited=profile.rows[0]?.role==="developer";
+        await client.query("INSERT INTO wallet_accounts(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING",[uid(req)]);
+        const wallet=await client.query("SELECT balance FROM wallet_accounts WHERE user_id=$1 FOR UPDATE",[uid(req)]);
+        const balance=Number(wallet.rows[0].balance);
+        if(!unlimited && balance<10) throw new Error("INSUFFICIENT_LC");
+        const next=unlimited?balance:balance-10;
+        if(!unlimited) await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1",[uid(req),next]);
+        const created=await client.query("INSERT INTO lantern_groups(name,description,owner_id) VALUES($1,$2,$3) RETURNING id,name,description,owner_id,verified_at,created_at",[parsed.data.name,parsed.data.description,uid(req)]);
+        await client.query("INSERT INTO lantern_group_members(group_id,user_id,role) VALUES($1,$2,'owner')",[created.rows[0].id,uid(req)]);
+        if(!unlimited) await client.query(
+          "INSERT INTO wallet_ledger(user_id,kind,amount,balance_after,reference_type,reference_id,description,idempotency_key) VALUES($1,'purchase',-10,$2,'group',$3,$4,$5)",
+          [uid(req),next,created.rows[0].id,"그룹 생성: "+parsed.data.name,"group-create:"+created.rows[0].id]
+        );
+        return {group:created.rows[0],balance:unlimited?"INF":next};
+      });
+      return res.status(201).json(group);
+    } catch(e:any) {
+      if(e.code==="23505") return res.status(409).json({error:"GROUP_NAME_TAKEN"});
+      if(e.message==="INSUFFICIENT_LC") return res.status(409).json({error:"INSUFFICIENT_LC"});
+      return res.status(500).json({error:"GROUP_CREATE_FAILED"});
+    }
+  });
+  app.post("/api/v1/groups/:id/worlds", auth, async (req,res) => {
+    if(!pool) return db(res);
+    const parsed= z.object({title:z.string().trim().min(3).max(60),description:z.string().trim().max(2000).default(""),genre:z.enum(["ADVENTURE","RACING","SIMULATION","ACTION","ROLEPLAY","PUZZLE","OTHER"]).default("OTHER"),visibility:z.enum(["public","private"]).default("private")}).safeParse(req.body);
+    if(!parsed.success) return res.status(400).json({error:"INVALID_WORLD"});
+    const member=await pool.query("SELECT role FROM lantern_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,uid(req)]);
+    if(!member.rowCount || !["owner","admin"].includes(member.rows[0].role)) return res.status(403).json({error:"GROUP_PERMISSION_REQUIRED"});
+    const r=await pool.query("INSERT INTO worlds(owner_id,group_id,title,description,genre,visibility,status) VALUES($1,$2,$3,$4,$5,$6,'draft') RETURNING id,title,group_id,created_at,status",[uid(req),req.params.id,parsed.data.title,parsed.data.description,parsed.data.genre,parsed.data.visibility]);
+    return res.status(201).json({world:r.rows[0]});
+  });
+  // Heartbeat-based live player count. A world/group receives a permanent badge at 10,000 concurrent sessions.
+  app.post("/api/v1/worlds/:id/presence", auth, async (req,res) => {
+    if(!pool) return db(res);
+    const parsed=z.object({sessionKey:z.string().trim().min(12).max(80)}).safeParse(req.body);
+    if(!parsed.success) return res.status(400).json({error:"INVALID_SESSION"});
+    const world=await pool.query("SELECT id,owner_id,group_id FROM worlds WHERE id=$1 AND status='published'",[req.params.id]);
+    if(!world.rowCount) return res.status(404).json({error:"WORLD_NOT_FOUND"});
+    await tx(pool,async client=>{
+      await client.query("DELETE FROM world_presence WHERE world_id=$1 AND last_seen<NOW()-INTERVAL '90 seconds'",[req.params.id]);
+      await client.query("INSERT INTO world_presence(world_id,session_key,last_seen) VALUES($1,$2,NOW()) ON CONFLICT(world_id,session_key) DO UPDATE SET last_seen=NOW()",[req.params.id,parsed.data.sessionKey]);
+    });
+    const count=await pool.query("SELECT COUNT(*)::int AS count FROM world_presence WHERE world_id=$1 AND last_seen>=NOW()-INTERVAL '90 seconds'",[req.params.id]);
+    const players=Number(count.rows[0].count);
+    if(players>=10000){
+      if(world.rows[0].group_id) await pool.query("UPDATE lantern_groups SET verified_at=COALESCE(verified_at,NOW()) WHERE id=$1",[world.rows[0].group_id]);
+      else await pool.query("UPDATE users SET verified_at=COALESCE(verified_at,NOW()) WHERE id=$1",[world.rows[0].owner_id]);
+    }
+    return res.json({concurrentPlayers:players,verified:players>=10000});
+  });
+  app.get("/api/v1/users/:id/profile", async (req,res) => {
+    if(!pool) return db(res);
+    const r=await pool.query("SELECT id,username,display_name,bio,created_at,verified_at,role FROM users WHERE id=$1 AND deleted_at IS NULL AND banned_at IS NULL",[req.params.id]);
+    return r.rowCount?res.json({user:r.rows[0]}):res.status(404).json({error:"USER_NOT_FOUND"});
+  });
+  // The named secondary developer is the sole account-level moderator.
+  async function lantern1217(req:Request,res:Response,next:NextFunction){
+    const r=await pool!.query("SELECT username FROM users WHERE id=$1",[(req as any).user.sub]);
+    if(r.rows[0]?.username!=="Lantern1217") return res.status(403).json({error:"LANTERN1217_REQUIRED"});
+    return next();
+  }
+  app.get("/api/v1/admin/users",admin,lantern1217,async(req,res)=>{
+    if(!pool) return db(res);
+    const q=String(req.query.q||"").trim().slice(0,40);
+    const r=await pool.query("SELECT id,username,email,role,created_at,banned_at,deleted_at FROM users WHERE ($1='' OR username ILIKE '%'||$1||'%' OR email ILIKE '%'||$1||'%') ORDER BY created_at DESC LIMIT 100",[q]);
+    return res.json({items:r.rows});
+  });
+  app.patch("/api/v1/admin/users/:id/ban",admin,lantern1217,async(req,res)=>{
+    if(!pool) return db(res);
+    const parsed=z.object({banned:z.boolean(),reason:z.string().trim().max(500).default("")}).safeParse(req.body);
+    if(!parsed.success) return res.status(400).json({error:"INVALID_MODERATION"});
+    if(req.params.id===(req as any).user.sub) return res.status(400).json({error:"CANNOT_MODERATE_SELF"});
+    const r=await pool.query("UPDATE users SET banned_at=CASE WHEN $2 THEN NOW() ELSE NULL END,ban_reason=CASE WHEN $2 THEN $3 ELSE NULL END WHERE id=$1 AND deleted_at IS NULL RETURNING id,username,banned_at,ban_reason",[req.params.id,parsed.data.banned,parsed.data.reason]);
+    return r.rowCount?res.json({user:r.rows[0]}):res.status(404).json({error:"USER_NOT_FOUND"});
+  });
+  app.delete("/api/v1/admin/users/:id",admin,lantern1217,async(req,res)=>{
+    if(!pool) return db(res);
+    if(req.params.id===(req as any).user.sub) return res.status(400).json({error:"CANNOT_DELETE_SELF"});
+    const r=await pool.query("UPDATE users SET deleted_at=COALESCE(deleted_at,NOW()),banned_at=COALESCE(banned_at,NOW()),email='deleted+'||id||'@invalid.lantern',username='deleted_'||REPLACE(id::text,'-','') WHERE id=$1 AND deleted_at IS NULL RETURNING id",[req.params.id]);
+    return r.rowCount?res.json({deleted:true}):res.status(404).json({error:"USER_NOT_FOUND"});
+  });
 }
