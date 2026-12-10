@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 declare global {
   interface Window {
@@ -42,6 +42,7 @@ function loadTossSdk(): Promise<void> {
 }
 
 export default function TossCheckout({ clientKey, customerKey, orderId, orderName, amount, onError }: Props) {
+  const widgetsRef = useRef<ReturnType<NonNullable<Window["TossPayments"]>>["widgets"] extends (args: any) => infer T ? T : never | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -54,6 +55,7 @@ export default function TossCheckout({ clientKey, customerKey, orderId, orderNam
       await widgets.setAmount({ currency: "KRW", value: amount });
       await widgets.renderPaymentMethods({ selector: "#lantern-toss-payment-methods" });
       await widgets.renderAgreement({ selector: "#lantern-toss-agreement" });
+      widgetsRef.current = widgets;
       if (active) setReady(true);
     }).catch((e: any) => {
       if (!active) return;
@@ -61,14 +63,15 @@ export default function TossCheckout({ clientKey, customerKey, orderId, orderNam
       setError(message);
       onError?.(message);
     });
-    return () => { active = false; };
+    return () => { active = false; widgetsRef.current = null; setReady(false); };
   }, [clientKey, customerKey, amount, onError]);
 
   async function pay() {
     if (busy || !ready || !window.TossPayments) return;
     setBusy(true); setError("");
     try {
-      const widgets = window.TossPayments(clientKey).widgets({ customerKey });
+      const widgets = widgetsRef.current;
+      if (!widgets) throw new Error("결제 화면이 초기화되지 않았어요. 새로고침 후 다시 시도해 주세요.");
       await widgets.requestPayment({
         orderId,
         orderName,
