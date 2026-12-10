@@ -243,7 +243,7 @@ async function runMigrations(database: Pool) {
     applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   const directory = new URL("../migrations/", import.meta.url);
-  const files = (await readdir(directory)).filter(name => /^\\d+_.+\\.sql$/.test(name)).sort();
+  const files = (await readdir(directory)).filter(name => /^\d+_.+\.sql$/.test(name)).sort();
   for (const filename of files) {
     const alreadyApplied = await database.query("SELECT 1 FROM schema_migrations WHERE filename=$1", [filename]);
     if (alreadyApplied.rowCount) continue;
