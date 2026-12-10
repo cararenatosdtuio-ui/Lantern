@@ -8,7 +8,7 @@ export type RuntimeObject={
   x:number;y:number;z:number;sx:number;sy:number;sz:number;color:string;
   rx?:number;ry?:number;rz?:number;roughness?:number;metalness?:number;opacity?:number;
 };
-type Props={objects:RuntimeObject[]};
+type Props={objects:RuntimeObject[];avatarRig?:'R6'|'R15'};
 type RuntimeScene={
   gl:any;renderer:THREE.WebGLRenderer;scene:THREE.Scene;camera:THREE.PerspectiveCamera;
   world:THREE.Group;player:THREE.Group;frame:number;
@@ -60,25 +60,42 @@ function fillWorld(state:RuntimeScene,objects:RuntimeObject[]){
     }
   }
 }
-function makeNewbie(){
-  const player=new THREE.Group();
-  const material=(color:string)=>new THREE.MeshStandardMaterial({color,roughness:.72});
-  const parts=[
-    {size:[.72,.82,.38],pos:[0,1.05,0],color:"#3478C9"},
-    {size:[.48,.48,.42],pos:[0,1.72,0],color:"#F4D24D"},
-    {size:[.2,.78,.28],pos:[-.46,1.05,0],color:"#F4D24D"},
-    {size:[.2,.78,.28],pos:[.46,1.05,0],color:"#F4D24D"},
-    {size:[.27,.72,.32],pos:[-.19,.32,0],color:"#31965B"},
-    {size:[.27,.72,.32],pos:[.19,.32,0],color:"#31965B"}
+function fillAvatar(player:THREE.Group,rig:"R6"|"R15"){
+  clearGroup(player);
+  const skin="#F4D24D",shirt="#3478C9",pants="#31965B";
+  const parts=rig==="R6"?[
+    {size:[.72,.82,.38],pos:[0,1.05,0],color:shirt},
+    {size:[.48,.48,.42],pos:[0,1.72,0],color:skin},
+    {size:[.2,.78,.28],pos:[-.46,1.05,0],color:skin},
+    {size:[.2,.78,.28],pos:[.46,1.05,0],color:skin},
+    {size:[.27,.72,.32],pos:[-.19,.32,0],color:pants},
+    {size:[.27,.72,.32],pos:[.19,.32,0],color:pants}
+  ]:[
+    {size:[.72,.48,.38],pos:[0,1.36,0],color:shirt},
+    {size:[.72,.28,.38],pos:[0,1.02,0],color:shirt},
+    {size:[.48,.48,.42],pos:[0,1.78,0],color:skin},
+    {size:[.2,.39,.28],pos:[-.46,1.38,0],color:skin},
+    {size:[.18,.36,.26],pos:[-.46,1.0,0],color:skin},
+    {size:[.2,.17,.28],pos:[-.46,.72,0],color:skin},
+    {size:[.2,.39,.28],pos:[.46,1.38,0],color:skin},
+    {size:[.18,.36,.26],pos:[.46,1.0,0],color:skin},
+    {size:[.2,.17,.28],pos:[.46,.72,0],color:skin},
+    {size:[.27,.39,.32],pos:[-.19,.68,0],color:pants},
+    {size:[.25,.36,.3],pos:[-.19,.29,0],color:pants},
+    {size:[.29,.14,.42],pos:[-.19,.07,.035],color:pants},
+    {size:[.27,.39,.32],pos:[.19,.68,0],color:pants},
+    {size:[.25,.36,.3],pos:[.19,.29,0],color:pants},
+    {size:[.29,.14,.42],pos:[.19,.07,.035],color:pants}
   ];
+  const material=(color:string)=>new THREE.MeshStandardMaterial({color,roughness:.72});
   for(const p of parts){
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(...p.size as [number,number,number]),material(p.color));
     mesh.position.set(...p.pos as [number,number,number]);mesh.castShadow=true;mesh.receiveShadow=true;player.add(mesh);
   }
-  return player;
 }
 
-export default function WorldRuntime({objects}:Props){
+export default function WorldRuntime({objects,avatarRig="R6"}:Props){
+  const latestRig=useRef<"R6"|"R15">(avatarRig);latestRig.current=avatarRig;
   const runtime=useRef<RuntimeScene|null>(null);
   const latest=useRef(objects);latest.current=objects;
   const [position,setPosition]=useState({x:0,z:0});
@@ -90,13 +107,13 @@ export default function WorldRuntime({objects}:Props){
     renderer.setPixelRatio(1);renderer.setSize(gl.drawingBufferWidth,gl.drawingBufferHeight,false);renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;
     const scene=new THREE.Scene();scene.background=new THREE.Color("#11101D");scene.fog=new THREE.Fog("#11101D",55,150);
     const camera=new THREE.PerspectiveCamera(62,gl.drawingBufferWidth/Math.max(gl.drawingBufferHeight,1),.1,350);
-    const state:RuntimeScene={gl,renderer,scene,camera,world:new THREE.Group(),player:makeNewbie(),frame:0};
+    const state:RuntimeScene={gl,renderer,scene,camera,world:new THREE.Group(),player:new THREE.Group(),frame:0};
     scene.add(new THREE.HemisphereLight(0xE2D8FF,0x282238,1.8));
     const sun=new THREE.DirectionalLight(0xFFFFFF,2.1);sun.position.set(10,20,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:"#252236",roughness:.94}));
     floor.rotation.x=-Math.PI/2;floor.position.y=-.06;floor.receiveShadow=true;scene.add(floor);
     const grid=new THREE.GridHelper(100,100,"#675A83","#393246");grid.position.y=-.045;scene.add(grid);
-    scene.add(state.world);scene.add(state.player);
+    fillAvatar(state.player,latestRig.current);scene.add(state.world);scene.add(state.player);
     const spawn=latest.current.find(item=>item.type==="Spawn");
     const start={x:spawn?.x??0,z:spawn?.z??0};setPosition(start);
     state.player.position.set(start.x,0,start.z);
@@ -106,6 +123,7 @@ export default function WorldRuntime({objects}:Props){
   },[]);
 
   useEffect(()=>{if(runtime.current)fillWorld(runtime.current,objects);},[objects]);
+  useEffect(()=>{if(runtime.current)fillAvatar(runtime.current.player,avatarRig);},[avatarRig]);
   useEffect(()=>()=>{const state=runtime.current;if(!state)return;cancelAnimationFrame(state.frame);state.renderer.dispose();state.scene.traverse(node=>{const mesh=node as THREE.Mesh;mesh.geometry?.dispose();const material=mesh.material;if(Array.isArray(material))material.forEach(part=>part.dispose());else material?.dispose();});runtime.current=null;},[]);
 
   const move=(dx:number,dz:number)=>{
@@ -135,7 +153,7 @@ export default function WorldRuntime({objects}:Props){
       <GLView style={{flex:1}} onContextCreate={onContextCreate}/>
     </View>
     <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:12}}>
-      <Text style={{color:"#9A91A8",fontSize:10}}>방향 패드로 뉴비 캐릭터를 이동하세요.</Text>
+      <Text style={{color:"#9A91A8",fontSize:10}}>방향 패드로 R6 / R15 캐릭터를 이동하세요.</Text>
       <Text style={{color:"#BFA6E7",fontSize:9}}>X {position.x.toFixed(1)} · Z {position.z.toFixed(1)}</Text>
     </View>
     <View style={{alignItems:"center",gap:6,marginTop:10}}>
