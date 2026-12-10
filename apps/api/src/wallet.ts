@@ -7,9 +7,7 @@ type Admin = (req: Request, res: Response, next: NextFunction) => void;
 
 const topupSchema = z.object({ packageCode: z.enum(["LC_100","LC_500","LC_1000"]) });
 const spendSchema = z.object({
-  amount: z.number().int().positive().max(1_000_000),
   itemId: z.string().trim().min(1).max(100),
-  description: z.string().trim().min(1).max(120),
   idempotencyKey: z.string().uuid()
 });
 const packages = {
@@ -94,15 +92,19 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
           [userId(req), parsed.data.idempotencyKey]
         );
         if (prior.rowCount) return { duplicate: true, transaction: prior.rows[0] };
+        const itemResult = await client.query("SELECT id,title,price_lc FROM coin_store_items WHERE id=$1 AND active=true FOR SHARE", [parsed.data.itemId]);
+        if (!itemResult.rowCount) throw new Error("ITEM_NOT_AVAILABLE");
+        const item = itemResult.rows[0];
+        const price = Number(item.price_lc);
         const account = await client.query("SELECT balance FROM wallet_accounts WHERE user_id=$1 FOR UPDATE", [userId(req)]);
         if (!account.rowCount) throw new Error("WALLET_NOT_FOUND");
         const balance = Number(account.rows[0].balance);
-        if (balance < parsed.data.amount) throw new Error("INSUFFICIENT_LC");
-        const nextBalance = balance - parsed.data.amount;
+        if (balance < price) throw new Error("INSUFFICIENT_LC");
+        const nextBalance = balance - price;
         await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1", [userId(req), nextBalance]);
         const ledger = await client.query(
           "INSERT INTO wallet_ledger(user_id,kind,amount,balance_after,reference_type,reference_id,description,idempotency_key) VALUES($1,'purchase',$2,$3,'item',$4,$5,$6) RETURNING id,amount,balance_after",
-          [userId(req), -parsed.data.amount, nextBalance, parsed.data.itemId, parsed.data.description, parsed.data.idempotencyKey]
+          [userId(req), -price, nextBalance, item.id, item.title, parsed.data.idempotencyKey]
         );
         return { duplicate: false, transaction: ledger.rows[0] };
       });
@@ -110,6 +112,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
     } catch (error: any) {
       if (error.message === "INSUFFICIENT_LC") return res.status(409).json({ error: "INSUFFICIENT_LC" });
       if (error.message === "WALLET_NOT_FOUND") return res.status(404).json({ error: "WALLET_NOT_FOUND" });
+      if (error.message === "ITEM_NOT_AVAILABLE") return res.status(404).json({ error: "ITEM_NOT_AVAILABLE" });
       if (error.code === "23505") return res.status(409).json({ error: "DUPLICATE_TRANSACTION" });
       return res.status(500).json({ error: "PURCHASE_FAILED" });
     }
