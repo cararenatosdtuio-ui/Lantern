@@ -423,7 +423,7 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
   app.delete("/api/v1/admin/users/:id",admin,lantern1217,async(req,res)=>{
     if(!pool) return db(res);
     if(req.params.id===(req as any).user.sub) return res.status(400).json({error:"CANNOT_DELETE_SELF"});
-    const r=await pool.query("UPDATE users SET deleted_at=COALESCE(deleted_at,NOW()),banned_at=COALESCE(banned_at,NOW()),email='deleted+'||id||'@invalid.lantern',username='deleted_'||REPLACE(id::text,'-','') WHERE id=$1 AND deleted_at IS NULL RETURNING id",[req.params.id]);
+    const r=await pool.query("UPDATE users SET deleted_at=COALESCE(deleted_at,NOW()),banned_at=COALESCE(banned_at,NOW()),email='deleted+'||id||'@invalid.lantern',username='deleted_'||LEFT(REPLACE(id::text,'-',''),15) WHERE id=$1 AND deleted_at IS NULL RETURNING id",[req.params.id]);
     return r.rowCount?res.json({deleted:true}):res.status(404).json({error:"USER_NOT_FOUND"});
   });
 }
