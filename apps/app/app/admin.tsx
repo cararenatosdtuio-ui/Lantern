@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const API=process.env.EXPO_PUBLIC_API_URL||"https://lantern-api-tir3.onrender.com";
 type Order={id:string;user_id:string;username:string;email:string;package_code:string;amount_krw:number;coins:number;base_coins:number;bonus_coins:number;purchase_channel:string;payment_provider:string;status:string;created_at:string};
@@ -9,7 +10,7 @@ type Report={id:string;reporter_username:string;target_type:string;target_id:str
 
 export default function AdminScreen(){
  const router=useRouter();
- const [secret,setSecret]=useState("");
+ const [token,setToken]=useState("");
  const [tab,setTab]=useState<"payments"|"reports">("payments");
  const [orders,setOrders]=useState<Order[]>([]);
  const [reports,setReports]=useState<Report[]>([]);
@@ -18,13 +19,14 @@ export default function AdminScreen(){
  const [notice,setNotice]=useState("");
 
  const call=useCallback(async(path:string,method="GET",body?:unknown)=>{
-  const response=await fetch(API+path,{method,headers:{"Content-Type":"application/json","x-admin-secret":secret},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const response=await fetch(API+path,{method,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const data=await response.json();
   if(!response.ok)throw new Error(data.message||data.error||"운영자 요청에 실패했어요.");
   return data;
- },[secret]);
+ },[token]);
 
- const loadPayments=useCallback(async()=>{
+ useEffect(()=>{let active=true;AsyncStorage.getItem("lantern.auth.token").then(saved=>{if(active)setToken(saved||"");}).catch(()=>{});return()=>{active=false;};},[]);
+  const loadPayments=useCallback(async()=>{
   setBusy(true);setError("");setNotice("");
   try{const data=await call("/api/v1/admin/wallet/topups?status=pending");setOrders(data.items||[]);}
   catch(e:any){setError(e.message||"충전 주문을 불러오지 못했어요.");}
@@ -64,13 +66,13 @@ export default function AdminScreen(){
   <ScrollView contentContainerStyle={s.content}>
    <Text style={s.eyebrow}>OPERATIONS CONSOLE</Text><Text style={s.title}>운영자 센터</Text><Text style={s.subtitle}>실제 입금과 콘텐츠 신고를 확인하고 처리하는 내부 도구입니다.</Text>
    <View style={s.warning}><Text style={s.warningTitle}>접근 보안</Text><Text style={s.warningText}>운영자 비밀키는 이 화면의 메모리에만 보관되며 서버에만 전송됩니다. 채팅이나 저장소에 비밀키를 적지 마세요.</Text></View>
-   <View style={s.panel}><Text style={s.panelTitle}>운영자 인증</Text><TextInput style={s.input} value={secret} onChangeText={setSecret} secureTextEntry placeholder="PAYMENT_ADMIN_SECRET" placeholderTextColor="#81788F"/><Text style={s.note}>Render API 환경 변수 PAYMENT_ADMIN_SECRET 값이 필요합니다.</Text></View>
+   <View style={s.panel}><Text style={s.panelTitle}>개발자 권한 세션</Text><Text style={s.note}>{token?"로그인 토큰을 확인했어요. 서버에서 개발자/관리자 역할을 다시 검증합니다.":"로그인이 필요합니다. LANTERN 개발자 계정으로 로그인해 주세요."}</Text></View>
    <View style={s.tabs}>
     <Pressable style={[s.tab,tab==="payments"&&s.tabOn]} onPress={()=>setTab("payments")}><Text style={[s.tabText,tab==="payments"&&s.tabTextOn]}>충전 주문</Text></Pressable>
     <Pressable style={[s.tab,tab==="reports"&&s.tabOn]} onPress={()=>setTab("reports")}><Text style={[s.tabText,tab==="reports"&&s.tabOn&&s.tabTextOn]}>콘텐츠 신고</Text></Pressable>
    </View>
    <View style={s.actions}>
-    <Pressable style={s.primary} onPress={()=>tab==="payments"?loadPayments():loadReports()} disabled={busy||!secret.trim()}><Text style={s.primaryText}>목록 불러오기</Text></Pressable>
+    <Pressable style={s.primary} onPress={()=>tab==="payments"?loadPayments():loadReports()} disabled={busy||!token}><Text style={s.primaryText}>목록 불러오기</Text></Pressable>
    </View>
    {tab==="payments"?<>
     <Text style={s.section}>입금 대기 중인 LC 충전</Text>
