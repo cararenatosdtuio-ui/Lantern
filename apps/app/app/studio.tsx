@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import StudioViewport, { type SceneObject as ViewportObject } from "../components/StudioViewport";
 
-const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
 type SceneObject = { id: string; type: "Block" | "Spawn" | "Light"; name: string; x: number; y: number; z: number; sx: number; sy: number; sz: number; color: string };
 type World = { id: string; title: string; description: string; genre: string; visibility: "public" | "private"; status: string };
 type Revision = { id:string; version:number; label:string; created_at:string };
