@@ -2,13 +2,22 @@
   "name": "lantern-platform",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "web": "npm run web --workspace @lantern/app",
     "android": "npm run android --workspace @lantern/app",
     "ios": "npm run ios --workspace @lantern/app",
     "api": "npm run dev --workspace @lantern/api",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "studio": "npm run start --workspace @lantern/studio",
+    "studio:web": "npm run web --workspace @lantern/studio",
+    "studio:android": "npm run android --workspace @lantern/studio",
+    "studio:ios": "npm run ios --workspace @lantern/studio"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
