@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const API=process.env.EXPO_PUBLIC_API_URL||"https://lantern-api-tir3.onrender.com";
-type Profile={id:string;username:string;email:string;display_name?:string|null;bio:string;role:string;created_at:string};
+type Profile={id:string;username:string;email:string;display_name?:string|null;bio:string;role:string;created_at:string;verified_at?:string|null};
 
 export default function AccountScreen(){
  const router=useRouter();
@@ -53,7 +53,7 @@ export default function AccountScreen(){
    {busy?<View style={s.loading}><ActivityIndicator color="#B98AFF"/><Text style={s.note}>계정 정보를 불러오는 중...</Text></View>:!token||!profile?<View style={s.panel}><Text style={s.panelTitle}>로그인이 필요해요.</Text><Text style={s.note}>계정에 로그인하면 프로필과 제작물을 관리할 수 있어요.</Text><Pressable style={s.primary} onPress={()=>router.push("/auth" as never)}><Text style={s.primaryText}>로그인 / 회원가입</Text></Pressable></View>:<>
     <View style={s.hero}>
      <View style={s.avatar}><Text style={s.avatarLetter}>{(profile.display_name||profile.username||"L").slice(0,1).toUpperCase()}</Text></View>
-     <View style={{flex:1}}><Text style={s.display}>{profile.display_name||profile.username}</Text><Text style={s.handle}>@{profile.username}</Text><Text style={s.role}>{profile.role==="developer"?"LANTERN DEVELOPER":"LANTERN MEMBER"}</Text></View>
+     <View style={{flex:1}}><Text style={s.display}>{profile.display_name||profile.username}</Text><Text style={s.handle}>@{profile.username}{profile.verified_at?"  ":""}</Text><Text style={s.role}>{profile.role==="developer"?"LANTERN DEVELOPER":"LANTERN MEMBER"}</Text></View>
     </View>
     <View style={s.panel}>
      <Text style={s.panelTitle}>프로필 편집</Text>
@@ -64,9 +64,9 @@ export default function AccountScreen(){
     </View>
     <View style={s.panel}>
      <Text style={s.panelTitle}>서비스 바로가기</Text>
-     {([["/studio","LANTERN Studio","월드 제작과 편집"],["/avatar","아바타 스튜디오","프리셋과 색상 변경"],["/market","크리에이터 마켓","아이템 등록과 보관함"],["/friends","친구","플레이어 검색과 친구 요청"],["/community","커뮤니티","게시글과 댓글"],["/wallet","LC 지갑","잔액과 충전 내역"],["/settings","보안 설정","비밀번호 변경"]] as const).map(([path,label,detail])=><Pressable key={path} onPress={()=>router.push(path as never)} style={s.linkRow}><View style={{flex:1}}><Text style={s.linkTitle}>{label}</Text><Text style={s.note}>{detail}</Text></View><Text style={s.arrow}>›</Text></Pressable>)}
+     {([["/groups","그룹","그룹 생성 · 10 LC"],["/studio","LANTERN Studio","월드 제작과 편집"],["/avatar","아바타 스튜디오","프리셋과 색상 변경"],["/market","크리에이터 마켓","아이템 등록과 보관함"],["/friends","친구","플레이어 검색과 친구 요청"],["/community","커뮤니티","게시글과 댓글"],["/wallet","LC 지갑","잔액과 충전 내역"],["/settings","보안 설정","비밀번호 변경"]] as const).map(([path,label,detail])=><Pressable key={path} onPress={()=>router.push(path as never)} style={s.linkRow}><View style={{flex:1}}><Text style={s.linkTitle}>{label}</Text><Text style={s.note}>{detail}</Text></View><Text style={s.arrow}>›</Text></Pressable>)}
     </View>
-    {(profile.role==="developer"||profile.role==="admin")&&<View style={s.panel}><Text style={s.panelTitle}>개발자 도구</Text><Pressable onPress={()=>router.push("/admin" as never)} style={s.linkRow}><View style={{flex:1}}><Text style={s.linkTitle}>운영자 센터</Text><Text style={s.note}>충전 주문과 커뮤니티 신고 관리</Text></View><Text style={s.arrow}>›</Text></Pressable></View>}
+    {(profile.role==="developer"||profile.role==="admin")&&<View style={s.panel}><Text style={s.panelTitle}>개발자 도구</Text><Pressable onPress={()=>router.push("/admin" as never)} style={s.linkRow}><View style={{flex:1}}><Text style={s.linkTitle}>운영자 센터</Text><Text style={s.note}>충전 주문 · 신고 · 계정 정지 및 삭제</Text></View><Text style={s.arrow}>›</Text></Pressable></View>}
     <View style={s.panel}>
      <Text style={s.panelTitle}>계정 정보</Text>
      <View style={s.infoRow}><Text style={s.infoLabel}>이메일</Text><Text style={s.infoValue}>{profile.email}</Text></View>
