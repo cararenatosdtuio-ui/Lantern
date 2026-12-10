@@ -11,7 +11,7 @@ type Group={
   id:string;name:string;description:string;owner_id?:string;owner_username?:string;
   owner_display_name?:string;verified_at?:string|null;member_count:number;is_member:boolean;my_role?:string;
 };
-type Member={id:string;username:string;display_name?:string|null;verified_at?:string|null;role:string};
+type Member={id:string;username:string;display_name?:string|null;verified_at?:string|null;account_role?:string;role:string};
 type World={id:string;title:string;description:string;genre:string;status:string;creator:string;creator_verified_at?:string|null};
 
 export default function GroupsScreen(){
@@ -188,7 +188,7 @@ export default function GroupsScreen(){
           {members.map(member=><View key={member.id} style={s.memberRow}>
             <View style={s.memberAvatar}><Text style={s.memberAvatarText}>{(member.display_name||member.username).slice(0,1).toUpperCase()}</Text></View>
             <View style={{flex:1}}>
-              <View style={s.titleRow}><Text style={s.memberName}>{member.display_name||member.username}</Text>{member.verified_at&&<VerifiedBadge size={13}/>}</View>
+              <View style={s.titleRow}><Text style={s.memberName}>{member.display_name||member.username}</Text>{(member.verified_at||member.account_role==="developer"||member.account_role==="admin")&&<VerifiedBadge size={13}/>}</View>
               <Text style={s.muted}>@{member.username}</Text>
             </View>
             <Text style={s.memberRole}>{member.role==="owner"?"소유자":member.role==="admin"?"관리자":"멤버"}</Text>
