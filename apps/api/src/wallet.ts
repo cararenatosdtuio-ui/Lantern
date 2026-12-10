@@ -125,7 +125,10 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
           "SELECT id,amount,balance_after FROM wallet_ledger WHERE user_id=$1 AND idempotency_key=$2",
           [userId(req), parsed.data.idempotencyKey]
         );
-        if (prior.rowCount) return { duplicate: true, transaction: prior.rows[0] };
+        if (prior.rowCount) {
+          const profile = await client.query("SELECT role FROM users WHERE id=$1", [userId(req)]);
+          return { duplicate: true, transaction: prior.rows[0], unlimited: ["developer", "admin"].includes(profile.rows[0]?.role) };
+        }
         const itemResult = await client.query("SELECT id,title,price_lc FROM coin_store_items WHERE id=$1 AND active=true FOR SHARE", [parsed.data.itemId]);
         if (!itemResult.rowCount) throw new Error("ITEM_NOT_AVAILABLE");
         const item = itemResult.rows[0];
@@ -146,7 +149,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
         );
         return { duplicate: false, transaction: ledger.rows[0], unlimited };
       });
-      return res.json({ ...result, balance: Number(result.transaction.balance_after) });
+      return res.json({ ...result, balance: result.unlimited ? "INF" : Number(result.transaction.balance_after), unlimited: Boolean(result.unlimited) });
     } catch (error: any) {
       if (error.message === "INSUFFICIENT_LC") return res.status(409).json({ error: "INSUFFICIENT_LC" });
       if (error.message === "WALLET_NOT_FOUND") return res.status(404).json({ error: "WALLET_NOT_FOUND" });
