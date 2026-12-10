@@ -1,0 +1,205 @@
+import React, { useEffect, useRef } from "react";
+import { View } from "react-native";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+
+export type RuntimeObject = {
+  id: string; type: "Block" | "Spawn" | "Light"; name: string;
+  x: number; y: number; z: number; sx: number; sy: number; sz: number; color: string;
+};
+type Props = { objects: RuntimeObject[] };
+
+export default function WorldRuntime({ objects }: Props) {
+  const host = useRef<any>(null);
+  const latest = useRef(objects);
+  latest.current = objects;
+
+  useEffect(() => {
+    const el = host.current as HTMLElement | null;
+    if (!el) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    } catch {
+      return;
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#10101b");
+    scene.fog = new THREE.Fog("#10101b", 42, 125);
+    const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 250);
+    camera.position.set(8, 8, 11);
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.cssText = "width:100%;height:100%;display:block;outline:none;touch-action:none";
+    el.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.enablePan = false;
+    controls.minDistance = 4;
+    controls.maxDistance = 35;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.target.set(0, 1, 0);
+
+    scene.add(new THREE.HemisphereLight(0xd9d3ff, 0x30243b, 1.9));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.1);
+    sun.position.set(8, 17, 9);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    scene.add(sun);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 180),
+      new THREE.MeshStandardMaterial({ color: "#252236", roughness: 0.92 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.06;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const grid = new THREE.GridHelper(100, 100, "#675a83", "#393246");
+    grid.position.y = -0.045;
+    scene.add(grid);
+
+    const world = new THREE.Group();
+    scene.add(world);
+    const player = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.38, 0.78, 5, 10),
+      new THREE.MeshStandardMaterial({ color: "#c9a6ff", roughness: 0.48, emissive: "#49316c", emissiveIntensity: 0.28 })
+    );
+    player.position.set(0, 0.95, 0);
+    player.castShadow = true;
+    scene.add(player);
+
+    const makeWorld = () => {
+      while (world.children.length) {
+        const item = world.children[0];
+        world.remove(item);
+        item.traverse((node) => {
+          const mesh = node as THREE.Mesh;
+          mesh.geometry?.dispose();
+          const mat = mesh.material;
+          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+          else mat?.dispose();
+        });
+      }
+      for (const item of latest.current) {
+        const isSpawn = item.type === "Spawn";
+        const isLight = item.type === "Light";
+        const geometry = isSpawn
+          ? new THREE.CylinderGeometry(Math.max(item.sx, item.sz) * 0.5, Math.max(item.sx, item.sz) * 0.5, 0.18, 28)
+          : isLight ? new THREE.SphereGeometry(0.42, 20, 16)
+          : new THREE.BoxGeometry(Math.max(0.1, item.sx), Math.max(0.1, item.sy), Math.max(0.1, item.sz));
+        const material = new THREE.MeshStandardMaterial({
+          color: item.color, roughness: 0.64,
+          emissive: isLight ? item.color : "#000000",
+          emissiveIntensity: isLight ? 0.5 : 0
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(item.x, item.y + (isSpawn ? 0.1 : 0), item.z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.objectId = item.id;
+        world.add(mesh);
+        if (isLight) {
+          const lamp = new THREE.PointLight(item.color, 13, 12);
+          lamp.position.copy(mesh.position);
+          world.add(lamp);
+        }
+      }
+    };
+    makeWorld();
+
+    const keys = new Set<string>();
+    const down = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+        event.preventDefault();
+        keys.add(key);
+      }
+    };
+    const up = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", () => keys.clear());
+
+    const resize = () => {
+      const width = Math.max(el.clientWidth, 1);
+      const height = Math.max(el.clientHeight, 1);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    resize();
+
+    const previousTarget = controls.target.clone();
+    let jumpVelocity = 0;
+    let onGround = true;
+    const clock = new THREE.Clock();
+    let frame = 0;
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      const dt = Math.min(clock.getDelta(), 0.04);
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).negate().normalize();
+      const move = new THREE.Vector3();
+      if (keys.has("w") || keys.has("arrowup")) move.add(forward);
+      if (keys.has("s") || keys.has("arrowdown")) move.sub(forward);
+      if (keys.has("d") || keys.has("arrowright")) move.add(right);
+      if (keys.has("a") || keys.has("arrowleft")) move.sub(right);
+      if (move.lengthSq() > 0) {
+        move.normalize().multiplyScalar(7 * dt);
+        const nextX = THREE.MathUtils.clamp(player.position.x + move.x, -70, 70);
+        const nextZ = THREE.MathUtils.clamp(player.position.z + move.z, -70, 70);
+        let blockedX = false, blockedZ = false;
+        for (const item of latest.current) {
+          if (item.type !== "Block") continue;
+          const halfX = Math.max(0.1, item.sx) / 2 + 0.42;
+          const halfZ = Math.max(0.1, item.sz) / 2 + 0.42;
+          const overlapsY = player.position.y - 0.85 < item.y + item.sy / 2 && player.position.y + 0.85 > item.y - item.sy / 2;
+          if (overlapsY && Math.abs(nextX - item.x) < halfX && Math.abs(player.position.z - item.z) < halfZ) blockedX = true;
+          if (overlapsY && Math.abs(player.position.x - item.x) < halfX && Math.abs(nextZ - item.z) < halfZ) blockedZ = true;
+        }
+        if (!blockedX) player.position.x = nextX;
+        if (!blockedZ) player.position.z = nextZ;
+      }
+      if (keys.has(" ") && onGround) { jumpVelocity = 7; onGround = false; }
+      jumpVelocity -= 18 * dt;
+      player.position.y += jumpVelocity * dt;
+      if (player.position.y <= 0.95) { player.position.y = 0.95; jumpVelocity = 0; onGround = true; }
+      const shift = new THREE.Vector3(player.position.x - previousTarget.x, 0, player.position.z - previousTarget.z);
+      camera.position.add(shift);
+      controls.target.add(shift);
+      previousTarget.copy(controls.target);
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    tick();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      controls.dispose();
+      scene.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const mat = mesh.material;
+        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+        else mat?.dispose();
+      });
+      renderer.dispose();
+      if (renderer.domElement.parentElement === el) el.removeChild(renderer.domElement);
+    };
+  }, []);
+
+  return <View ref={(node: any) => { host.current = node; }} style={{ flex: 1, minHeight: 390, backgroundColor: "#10101b", borderRadius: 12, overflow: "hidden" }} />;
+}
