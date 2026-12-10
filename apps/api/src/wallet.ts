@@ -153,6 +153,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
         const found = await client.query("SELECT * FROM coin_topup_orders WHERE id=$1 FOR UPDATE", [req.params.id]);
         if (!found.rowCount || found.rows[0].status !== "pending") throw new Error("PENDING_ORDER_NOT_FOUND");
         const row = found.rows[0];
+        if (row.payment_provider !== "bank_transfer") throw new Error("MANUAL_BANK_TRANSFER_ONLY");
         await client.query("INSERT INTO wallet_accounts(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING", [row.user_id]);
         const account = await client.query("SELECT balance FROM wallet_accounts WHERE user_id=$1 FOR UPDATE", [row.user_id]);
         const nextBalance = Number(account.rows[0].balance) + Number(row.coins);
