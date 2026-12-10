@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import StudioViewport, { type SceneObject as ViewportObject, type TransformMode } from "../components/StudioViewport";
@@ -13,6 +13,14 @@ const palette = [{ name:"Block", color:"#8B72C8" },{ name:"Spawn", color:"#56B88
 const makeObject = (type: SceneObject["type"], n: number): SceneObject => ({ id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), type, name: type+" "+n, x:0, y:type==="Block"?1:0, z:0, sx:4, sy:type==="Block"?2:1, sz:4, rx:0, ry:0, rz:0, color: palette.find(p=>p.name===type)?.color || "#8B72C8" });
 
 export default function StudioScreen() {
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    document.title = "LANTERN Studio";
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link); }
+    link.type = "image/svg+xml";
+    link.href = "/studio-icon.svg";
+  }, []);
   const router = useRouter();
   const { width } = useWindowDimensions();
   const compact = width < 760;
