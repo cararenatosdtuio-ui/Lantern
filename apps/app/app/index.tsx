@@ -23,7 +23,7 @@ export default function Home() {
     <View style={s.header}>
       <View style={s.brand}><View style={s.logo}><Text style={s.logoText}>♧</Text></View><Text style={s.brandText}>LANTERN</Text></View>
       {!compact && <View style={s.nav}>{tabs.map(t => <Pressable key={t} onPress={() => openTab(t)}><Text style={[s.navText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
-      <View style={{flexDirection:"row",alignItems:"center",gap:8}}><Pressable style={s.sign} onPress={() => router.push("/auth")}><Text style={s.signText}>Account</Text></Pressable><Pressable style={s.sign} onPress={() => router.push("/wallet")}><Text style={s.signText}>LC Wallet</Text></Pressable></View>
+      <View style={{flexDirection:"row",alignItems:"center",gap:8}}><Pressable style={s.sign} onPress={() => router.push("/auth")}><Text style={s.signText}>Account</Text></Pressable><Pressable style={s.sign} onPress={() => router.push("/settings")}><Text style={s.signText}>Settings</Text></Pressable><Pressable style={s.sign} onPress={() => router.push("/wallet")}><Text style={s.signText}>LC Wallet</Text></Pressable></View>
     </View>
     <ScrollView contentContainerStyle={s.content}>
       <View style={s.hero}>
