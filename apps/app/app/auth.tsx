@@ -15,8 +15,9 @@ export default function AuthScreen() {
   const [newPassword,setNewPassword] = useState("");
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
+  const [success,setSuccess] = useState("");
   async function submit() {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setSuccess("");
     try {
       const endpoint = mode==="login" ? "/api/v1/auth/login" : mode==="register" ? "/api/v1/auth/register" : mode==="forgot" ? "/api/v1/auth/password-reset/request" : "/api/v1/auth/password-reset/confirm";
       const response = await fetch(API + endpoint, {
@@ -25,8 +26,8 @@ export default function AuthScreen() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || data.error || "계정 요청에 실패했어요.");
-      if (mode==="forgot") { setError(""); Alert.alert("이메일 확인",data.message || "메일함에서 재설정 링크를 확인해 주세요."); return; }
-      if (mode==="reset") { Alert.alert("비밀번호 변경 완료",data.message || "새 비밀번호로 로그인해 주세요."); setMode("login"); setPassword(""); setNewPassword(""); router.setParams({resetToken: undefined}); return; }
+      if (mode==="forgot") { setSuccess(data.message || "메일함에서 재설정 링크를 확인해 주세요."); return; }
+      if (mode==="reset") { setSuccess(data.message || "비밀번호가 변경됐습니다. 새 비밀번호로 로그인해 주세요."); setMode("login"); setPassword(""); setNewPassword(""); router.setParams({resetToken: undefined}); return; }
       await AsyncStorage.setItem("lantern.auth.token",data.token);
       await AsyncStorage.setItem("lantern.auth.user",JSON.stringify(data.user));
       router.replace("/");
@@ -48,7 +49,8 @@ export default function AuthScreen() {
         <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder={mode==="register"||mode==="forgot"?"가입 이메일":"이메일 또는 사용자 이름"} placeholderTextColor="#777" autoCapitalize="none" keyboardType="default"/>
         {(mode==="login"||mode==="register")&&<TextInput style={s.input} value={password} onChangeText={setPassword} placeholder="비밀번호 (10자 이상)" placeholderTextColor="#777" secureTextEntry/>}
         {mode==="reset"&&<TextInput style={s.input} value={newPassword} onChangeText={setNewPassword} placeholder="새 비밀번호 (10자 이상)" placeholderTextColor="#777" secureTextEntry/>}
-        {!!error&&<Text style={s.error}>{error}</Text>}
+        {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+        {!!success&&<Text accessibilityRole="status" style={s.success}>{success}</Text>}
         <Pressable style={[s.primary,busy&&{opacity:.6}]} onPress={submit} disabled={busy||(mode!=="reset"&&!email.trim())||(mode==="login"&&!password)||(mode==="register"&&(password.length<10||username.trim().length<3))||(mode==="reset"&&newPassword.length<10)}>
           {busy?<ActivityIndicator color="#170F23"/>:<Text style={s.primaryText}>{mode==="login"?"로그인":mode==="register"?"계정 만들기":mode==="forgot"?"재설정 이메일 보내기":"새 비밀번호 저장"}</Text>}
         </Pressable>
@@ -59,4 +61,4 @@ export default function AuthScreen() {
     </ScrollView>
   </SafeAreaView>;
 }
-const s=StyleSheet.create({safe:{flex:1,backgroundColor:"#090810"},content:{flexGrow:1,width:"100%",maxWidth:620,alignSelf:"center",padding:22,justifyContent:"center"},back:{color:"#BDA0F4",fontWeight:"800",marginBottom:36},brand:{alignItems:"center",marginBottom:30},brandText:{color:"#FFF",fontSize:30,fontWeight:"900",letterSpacing:6},brandSub:{color:"#A984E8",fontSize:9,fontWeight:"900",letterSpacing:3,marginTop:8},card:{backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:20,padding:22},tabs:{flexDirection:"row",backgroundColor:"#0D0A14",padding:4,borderRadius:12,marginBottom:24},tab:{flex:1,padding:12,alignItems:"center",borderRadius:9},tabOn:{backgroundColor:"#332344"},tabText:{color:"#92899F",fontWeight:"800"},tabTextOn:{color:"#EBDFFF"},title:{color:"#FFF",fontSize:23,fontWeight:"900"},desc:{color:"#A49BAF",fontSize:12,lineHeight:19,marginTop:8,marginBottom:14},input:{backgroundColor:"#0B0911",borderWidth:1,borderColor:"#3A3048",borderRadius:10,padding:14,color:"#FFF",marginTop:10},primary:{backgroundColor:"#A77BEA",padding:15,borderRadius:10,alignItems:"center",marginTop:18},primaryText:{color:"#170F23",fontWeight:"900"},error:{color:"#FF9999",marginTop:12},note:{color:"#6F687C",fontSize:10,lineHeight:17,textAlign:"center",marginTop:20}});
+const s=StyleSheet.create({safe:{flex:1,backgroundColor:"#090810"},content:{flexGrow:1,width:"100%",maxWidth:620,alignSelf:"center",padding:22,justifyContent:"center"},back:{color:"#BDA0F4",fontWeight:"800",marginBottom:36},brand:{alignItems:"center",marginBottom:30},brandText:{color:"#FFF",fontSize:30,fontWeight:"900",letterSpacing:6},brandSub:{color:"#A984E8",fontSize:9,fontWeight:"900",letterSpacing:3,marginTop:8},card:{backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:20,padding:22},tabs:{flexDirection:"row",backgroundColor:"#0D0A14",padding:4,borderRadius:12,marginBottom:24},tab:{flex:1,padding:12,alignItems:"center",borderRadius:9},tabOn:{backgroundColor:"#332344"},tabText:{color:"#92899F",fontWeight:"800"},tabTextOn:{color:"#EBDFFF"},title:{color:"#FFF",fontSize:23,fontWeight:"900"},desc:{color:"#A49BAF",fontSize:12,lineHeight:19,marginTop:8,marginBottom:14},input:{backgroundColor:"#0B0911",borderWidth:1,borderColor:"#3A3048",borderRadius:10,padding:14,color:"#FFF",marginTop:10},primary:{backgroundColor:"#A77BEA",padding:15,borderRadius:10,alignItems:"center",marginTop:18},primaryText:{color:"#170F23",fontWeight:"900"},error:{color:"#FF9999",marginTop:12},success:{color:"#9BE7B0",marginTop:12,lineHeight:20},note:{color:"#6F687C",fontSize:10,lineHeight:17,textAlign:"center",marginTop:20}});
