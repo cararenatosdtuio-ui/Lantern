@@ -8,7 +8,7 @@ import WorldRuntime, { type RuntimeObject } from "../components/WorldRuntime";
 const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
 type Game = {
   id: string; title: string; description: string; genre: string; creator?: string;
-  playable?: boolean; scene_data?: { version?: number; objects?: RuntimeObject[] } | null;
+  playable?: boolean; verified_at?: string|null; concurrent_players?: number; scene_data?: { version?: number; objects?: RuntimeObject[] } | null;
 };
 type Message = { id: string; body: string; username: string; created_at: string };
 
@@ -92,6 +92,19 @@ export default function PlayScreen() {
     }
   }
 
+  useEffect(() => {
+    if (!token || !id || !game) return;
+    const sessionKey = Date.now().toString(36) + Math.random().toString(36).slice(2, 18);
+    const ping = () => fetch(API + "/api/v1/worlds/" + encodeURIComponent(id) + "/presence", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ sessionKey })
+    }).catch(() => {});
+    ping();
+    const timer = setInterval(ping, 30000);
+    return () => clearInterval(timer);
+  }, [token, id, !!game]);
+
   const objects = game?.scene_data?.objects || [];
   return <SafeAreaView style={s.safe}>
     <View style={s.header}>
@@ -102,9 +115,9 @@ export default function PlayScreen() {
     <ScrollView contentContainerStyle={s.content}>
       {busy ? <View style={s.loading}><ActivityIndicator color="#C7A5F2" size="large"/><Text style={s.muted}>월드를 불러오는 중...</Text></View> : error && !game ? <View style={s.panel}><Text style={s.title}>월드를 열 수 없어요.</Text><Text style={s.error}>{error}</Text><Pressable style={s.button} onPress={() => router.replace("/" as never)}><Text style={s.buttonText}>홈으로 돌아가기</Text></Pressable></View> : game ? <>
         <Text style={s.eyebrow}>NOW EXPLORING</Text>
-        <Text style={s.title}>{game.title}</Text>
+        <Text style={s.title}>{game.title}{game.verified_at?"  ":""}</Text>
         <Text style={s.description}>{game.description || "크리에이터가 만든 LANTERN 월드입니다."}</Text>
-        <View style={s.meta}><Text style={s.metaText}>{game.genre}</Text><Text style={s.metaText}>제작자 · {game.creator || "LANTERN Creator"}</Text><Text style={s.metaText}>{objects.length}개 오브젝트</Text></View>
+        <View style={s.meta}><Text style={s.metaText}>{game.genre}</Text><Text style={s.metaText}>제작자 · {game.creator || "LANTERN Creator"}</Text><Text style={s.metaText}>{objects.length}개 오브젝트</Text><Text style={s.metaText}>실시간 접속 추적</Text></View>
         <View style={s.gamePanel}>
           <View style={s.runtimeHeader}><Text style={s.runtimeTitle}>월드 플레이</Text><Text style={s.runtimeHint}>PC: WASD / 방향키 · Space 점프 · 드래그 회전</Text></View>
           {objects.length > 0 ? <WorldRuntime objects={objects}/> : <View style={s.empty}><Text style={s.emptyTitle}>월드에 아직 오브젝트가 없어요.</Text><Text style={s.muted}>제작자가 Studio에서 오브젝트를 추가하고 새 버전으로 저장하면 이곳에서 플레이할 수 있어요.</Text></View>}
