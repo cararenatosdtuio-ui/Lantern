@@ -7,13 +7,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 const API=process.env.EXPO_PUBLIC_API_URL||"https://lantern-api-tir3.onrender.com";
 type Order={id:string;user_id:string;username:string;email:string;package_code:string;amount_krw:number;coins:number;base_coins:number;bonus_coins:number;purchase_channel:string;payment_provider:string;status:string;created_at:string};
 type Report={id:string;reporter_username:string;target_type:string;target_id:string;reason:string;details:string;status:string;created_at:string};
+type UserRow={id:string;username:string;email:string;role:string;created_at:string;banned_at?:string|null};
 
 export default function AdminScreen(){
  const router=useRouter();
  const [token,setToken]=useState("");
- const [tab,setTab]=useState<"payments"|"reports">("payments");
+ const [tab,setTab]=useState<"payments"|"reports"|"accounts">("payments");
  const [orders,setOrders]=useState<Order[]>([]);
  const [reports,setReports]=useState<Report[]>([]);
+ const [users,setUsers]=useState<UserRow[]>([]);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
@@ -39,6 +41,24 @@ export default function AdminScreen(){
   catch(e:any){setError(e.message||"신고 목록을 불러오지 못했어요.");}
   finally{setBusy(false);}
  },[call]);
+
+ const loadUsers=useCallback(async()=>{
+  setBusy(true);setError("");setNotice("");
+  try{const data=await call("/api/v1/admin/users");setUsers(data.items||[]);}
+  catch(e:any){setError(e.message||"계정 목록을 불러오지 못했어요.");}
+  finally{setBusy(false);}
+ },[call]);
+
+ async function moderateUser(user:UserRow,action:"ban"|"unban"|"delete"){
+  setBusy(true);setError("");setNotice("");
+  try{
+   if(action==="delete")await call("/api/v1/admin/users/"+user.id,"DELETE");
+   else await call("/api/v1/admin/users/"+user.id+"/ban","PATCH",{banned:action==="ban",reason:"Lantern1217 운영자 조치"});
+   setNotice(action==="delete"?"계정을 삭제 처리했어요.":action==="ban"?"계정을 정지했어요.":"계정 정지를 해제했어요.");
+   await loadUsers();
+  }catch(e:any){setError(e.message||"계정 관리에 실패했어요.");}
+  finally{setBusy(false);}
+ }
 
  async function confirmBank(order:Order){
   if(order.payment_provider!=="bank_transfer"){setError("토스 자동결제 주문은 이 수동 입금 확인 기능에서 처리할 수 없어요.");return;}
@@ -69,10 +89,11 @@ export default function AdminScreen(){
    <View style={s.panel}><Text style={s.panelTitle}>개발자 권한 세션</Text><Text style={s.note}>{token?"로그인 토큰을 확인했어요. 서버에서 개발자/관리자 역할을 다시 검증합니다.":"로그인이 필요합니다. LANTERN 개발자 계정으로 로그인해 주세요."}</Text></View>
    <View style={s.tabs}>
     <Pressable style={[s.tab,tab==="payments"&&s.tabOn]} onPress={()=>setTab("payments")}><Text style={[s.tabText,tab==="payments"&&s.tabTextOn]}>충전 주문</Text></Pressable>
-    <Pressable style={[s.tab,tab==="reports"&&s.tabOn]} onPress={()=>setTab("reports")}><Text style={[s.tabText,tab==="reports"&&s.tabOn&&s.tabTextOn]}>콘텐츠 신고</Text></Pressable>
+    <Pressable style={[s.tab,tab==="reports"&&s.tabOn]} onPress={()=>setTab("reports")}><Text style={[s.tabText,tab==="reports"&&s.tabTextOn]}>콘텐츠 신고</Text></Pressable>
+    <Pressable style={[s.tab,tab==="accounts"&&s.tabOn]} onPress={()=>setTab("accounts")}><Text style={[s.tabText,tab==="accounts"&&s.tabTextOn]}>계정 관리</Text></Pressable>
    </View>
    <View style={s.actions}>
-    <Pressable style={s.primary} onPress={()=>tab==="payments"?loadPayments():loadReports()} disabled={busy||!token}><Text style={s.primaryText}>목록 불러오기</Text></Pressable>
+    <Pressable style={s.primary} onPress={()=>tab==="payments"?loadPayments():tab==="reports"?loadReports():loadUsers()} disabled={busy||!token}><Text style={s.primaryText}>목록 불러오기</Text></Pressable>
    </View>
    {tab==="payments"?<>
     <Text style={s.section}>입금 대기 중인 LC 충전</Text>
@@ -83,7 +104,7 @@ export default function AdminScreen(){
       <Text style={s.note}>주문 {order.id} · {order.payment_provider} · {order.purchase_channel} · {new Date(order.created_at).toLocaleString()}</Text>
       {order.payment_provider==="bank_transfer"?<Pressable style={s.confirm} onPress={()=>confirmBank(order)} disabled={busy}><Text style={s.primaryText}>실제 입금 확인 후 LC 적립</Text></Pressable>:<Text style={s.warningText}>자동 결제 주문: Toss 서버 승인 결과로만 적립하세요.</Text>}
     </View>)}
-    </>:<>
+    </>:tab==="reports"?<>
     <Text style={s.section}>미해결 신고</Text>
     {reports.length===0?<Text style={s.empty}>미해결 신고가 없거나 아직 목록을 불러오지 않았어요.</Text>:reports.map(report=><View key={report.id} style={s.item}>
       <Text style={s.itemTitle}>{report.target_type.toUpperCase()} · {report.reason}</Text>
@@ -91,6 +112,17 @@ export default function AdminScreen(){
       {!!report.details&&<Text style={s.reportBody}>{report.details}</Text>}
       <View style={s.reportActions}><Pressable style={s.confirm} onPress={()=>resolveReport(report,false)} disabled={busy}><Text style={s.primaryText}>신고 해결</Text></Pressable>{["post","comment","world"].includes(report.target_type)&&<Pressable style={s.dangerButton} onPress={()=>resolveReport(report,true)} disabled={busy}><Text style={s.dangerText}>콘텐츠 숨김 + 해결</Text></Pressable>}</View>
     </View>)}
+    </>:<>
+    <Text style={s.section}>계정 관리</Text>
+    {users.map(user=><View key={user.id} style={s.item}>
+      <Text style={s.itemTitle}>{user.username} · {user.role}</Text><Text style={s.note}>{user.email} · {new Date(user.created_at).toLocaleDateString()}</Text>
+      <Text style={s.note}>{user.banned_at?"정지된 계정":"정상 계정"}</Text>
+      {user.username!=="Lantern1217"&&<View style={s.reportActions}>
+       {user.banned_at?<Pressable style={s.confirm} onPress={()=>moderateUser(user,"unban")} disabled={busy}><Text style={s.primaryText}>정지 해제</Text></Pressable>:<Pressable style={s.confirm} onPress={()=>moderateUser(user,"ban")} disabled={busy}><Text style={s.primaryText}>계정 정지</Text></Pressable>}
+       <Pressable style={s.dangerButton} onPress={()=>moderateUser(user,"delete")} disabled={busy}><Text style={s.dangerText}>계정 삭제</Text></Pressable>
+      </View>}
+    </View>)}
+    {users.length===0&&<Text style={s.empty}>계정 목록이 비어 있거나 아직 불러오지 않았어요.</Text>}
     </>}
    {!!notice&&<Text style={s.success}>{notice}</Text>}{!!error&&<Text style={s.error}>{error}</Text>}
    {busy&&<ActivityIndicator color="#B98AFF" style={{margin:16}}/>}
