@@ -14,4 +14,5 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run typecheck
+      - run: node --check apps/desktop/main.cjs
       - run: cd apps/app && npx expo export --platform web
