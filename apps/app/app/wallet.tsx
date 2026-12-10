@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -24,6 +25,7 @@ export default function WalletScreen() {
   const [pending, setPending] = useState<Topup | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => { let active = true; AsyncStorage.getItem("lantern.auth.token").then(async savedToken => { if (!active || !savedToken) return; setToken(savedToken); const [w,t] = await Promise.all([fetch(API+"/api/v1/wallet",{headers:{Authorization:"Bearer "+savedToken}}).then(r=>r.json()),fetch(API+"/api/v1/wallet/transactions",{headers:{Authorization:"Bearer "+savedToken}}).then(r=>r.json())]); if (w.error) throw new Error(w.message || w.error); if(active){setWallet(w);setTransactions(t.items||[]);} }).catch(e=>{if(active)setError(e.message||"지갑 정보를 불러오지 못했어요.");}); return()=>{active=false;}; },[]);
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(API + path, {
@@ -51,6 +53,8 @@ export default function WalletScreen() {
     try {
       const data = await request("/api/v1/auth/login", "POST", { email, password });
       setToken(data.token);
+      await AsyncStorage.setItem("lantern.auth.token",data.token);
+      if(data.user) await AsyncStorage.setItem("lantern.auth.user",JSON.stringify(data.user));
       const [w, t] = await Promise.all([
         fetch(API + "/api/v1/wallet", { headers: { Authorization: "Bearer " + data.token } }).then(r => r.json()),
         fetch(API + "/api/v1/wallet/transactions", { headers: { Authorization: "Bearer " + data.token } }).then(r => r.json())
