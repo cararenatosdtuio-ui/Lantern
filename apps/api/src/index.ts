@@ -1,5 +1,6 @@
 import express from "express";
 import { readdir, readFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -242,12 +243,12 @@ async function runMigrations(database: Pool) {
     filename TEXT PRIMARY KEY,
     applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
-  const directory = new URL("../migrations/", import.meta.url);
+  const directory = resolve(process.cwd(), "migrations");
   const files = (await readdir(directory)).filter(name => /^\d+_.+\.sql$/.test(name)).sort();
   for (const filename of files) {
     const alreadyApplied = await database.query("SELECT 1 FROM schema_migrations WHERE filename=$1", [filename]);
     if (alreadyApplied.rowCount) continue;
-    const sql = await readFile(new URL(filename, directory), "utf8");
+    const sql = await readFile(join(directory, filename), "utf8");
     const client = await database.connect();
     try {
       await client.query("BEGIN");
