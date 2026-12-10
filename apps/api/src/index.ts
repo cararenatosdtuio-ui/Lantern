@@ -29,6 +29,7 @@ const demoWorlds = [
 const dbRequired = (res: express.Response) => res.status(503).json({ error: "DATABASE_NOT_CONFIGURED", message: "Configure DATABASE_URL and apply the SQL migrations." });
 const registerSchema = z.object({ username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/), email: z.string().email().max(254), password: z.string().min(10).max(128) });
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1).max(128) });
+const passwordChangeSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(10).max(128) });
 const worldSchema = z.object({ title: z.string().trim().min(3).max(60), description: z.string().trim().max(2000).default(""), genre: z.enum(["ADVENTURE","RACING","SIMULATION","ACTION","ROLEPLAY","PUZZLE","OTHER"]).default("OTHER"), visibility: z.enum(["public","private"]).default("private") });
 
 const sceneSchema = z.object({ objects: z.array(z.object({
@@ -102,9 +103,20 @@ app.post("/api/v1/auth/login", async (req, res) => {
   if (!user || !(await bcrypt.compare(parsed.data.password, user.password_hash))) return res.status(401).json({ error: "INVALID_CREDENTIALS" });
   return res.json({ user: { id: user.id, username: user.username, email: user.email }, token: tokenFor(user.id) });
 });
+app.patch("/api/v1/me/password", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const parsed = passwordChangeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_PASSWORD_CHANGE" });
+  const userId = (req as any).user.sub;
+  const current = await pool.query("SELECT password_hash FROM users WHERE id=$1", [userId]);
+  if (!current.rowCount || !(await bcrypt.compare(parsed.data.currentPassword, current.rows[0].password_hash))) return res.status(401).json({ error: "CURRENT_PASSWORD_INCORRECT" });
+  const hash = await bcrypt.hash(parsed.data.newPassword, 12);
+  await pool.query("UPDATE users SET password_hash=$2 WHERE id=$1", [userId, hash]);
+  return res.json({ changed: true });
+});
 app.get("/api/v1/me", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
-  const r = await pool.query("SELECT id,username,email,bio,created_at FROM users WHERE id=$1", [(req as any).user.sub]);
+  const r = await pool.query("SELECT id,username,email,bio,role,created_at FROM users WHERE id=$1", [(req as any).user.sub]);
   return r.rowCount ? res.json({ user: r.rows[0] }) : res.status(404).json({ error: "USER_NOT_FOUND" });
 });
 app.patch("/api/v1/me", auth, async (req, res) => {
@@ -204,4 +216,26 @@ app.post("/api/v1/admin/payments/:id/confirm", admin, async (req,res) => {
 registerWalletRoutes(app, pool, auth, admin);
 registerPlatformFeatureRoutes(app, pool, auth, admin);
 app.use((_req,res)=>res.status(404).json({error:"NOT_FOUND"}));
+async function bootstrapDeveloperAccount() {
+  if (!pool) return;
+  const username = process.env.LANTERN_DEVELOPER_USERNAME;
+  const email = process.env.LANTERN_DEVELOPER_EMAIL?.toLowerCase();
+  const password = process.env.LANTERN_DEVELOPER_PASSWORD;
+  if (!username || !email || !password) return;
+  if (username !== "Lantern" || password.length < 10 || !/^[^@]+@[^@]+\\.[^@]+$/.test(email)) {
+    throw new Error("DEVELOPER_BOOTSTRAP_CONFIGURATION_INVALID");
+  }
+  const existing = await pool.query("SELECT id,username,email FROM users WHERE lower(email)=lower($1) OR username=$2", [email, username]);
+  if (existing.rowCount) {
+    const exact = existing.rows.find((u:any) => u.username === username && u.email.toLowerCase() === email);
+    if (!exact) throw new Error("DEVELOPER_BOOTSTRAP_IDENTITY_CONFLICT");
+    await pool.query("UPDATE users SET role='developer' WHERE id=$1", [exact.id]);
+    return;
+  }
+  const passwordHash = await bcrypt.hash(password, 12);
+  await pool.query("INSERT INTO users(username,email,password_hash,role) VALUES($1,$2,$3,'developer')", [username,email,passwordHash]);
+}
 app.listen(port,"0.0.0.0",()=>console.log(`LANTERN API listening on :${port}`));
+void bootstrapDeveloperAccount().catch((error) => {
+  console.error("LANTERN developer bootstrap failed:", error instanceof Error ? error.message : "UNKNOWN_ERROR");
+});
