@@ -182,10 +182,13 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
       state.target.add(shift);state.camera.position.add(shift);state.camera.lookAt(state.target);
     };
     const onContextMenu=(event:MouseEvent)=>event.preventDefault();
+    element.tabIndex=0;
+    element.style.outline="none";
     const onMouseDown=(event:MouseEvent)=>{
       if(event.button!==0&&event.button!==1&&event.button!==2)return;
       const state=native.current;if(!state)return;
       event.preventDefault();
+      element.focus({preventScroll:true});
       const rect=element.getBoundingClientRect();
       const x=event.clientX-rect.left,y=event.clientY-rect.top;
       layout.current={width:Math.max(rect.width,1),height:Math.max(rect.height,1)};
@@ -244,14 +247,61 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
       );
       state.camera.lookAt(state.target);
     };
+    const onKeyDown=(event:KeyboardEvent)=>{
+      const target=event.target as HTMLElement|null;
+      if(target&&["INPUT","TEXTAREA"].includes(target.tagName))return;
+      const state=native.current;if(!state)return;
+      const key=event.key.toLowerCase();
+      if(key==="f"){
+        const mesh=latest.current.selected?state.meshes.get(latest.current.selected):null;
+        if(mesh){
+          state.target.copy(mesh.position);
+          const radius=Math.max(mesh.scale.x,mesh.scale.y,mesh.scale.z)*2.8;
+          state.radius=THREE.MathUtils.clamp(radius+5,6,220);
+          const h=Math.cos(state.phi)*state.radius;
+          state.camera.position.set(
+            state.target.x+Math.sin(state.theta)*h,
+            state.target.y+Math.sin(state.phi)*state.radius,
+            state.target.z+Math.cos(state.theta)*h
+          );
+          state.camera.lookAt(state.target);
+        }
+        event.preventDefault();return;
+      }
+      const speed=event.shiftKey?4:1;
+      const forward=new THREE.Vector3();state.camera.getWorldDirection(forward);forward.y=0;forward.normalize();
+      const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+      const shift=new THREE.Vector3();
+      if(key==="w")shift.addScaledVector(forward,speed);
+      else if(key==="s")shift.addScaledVector(forward,-speed);
+      else if(key==="d")shift.addScaledVector(right,speed);
+      else if(key==="a")shift.addScaledVector(right,-speed);
+      else if(key==="e")shift.y+=speed;
+      else if(key==="q")shift.y-=speed;
+      else if(key===","){state.theta+=.08;}
+      else if(key==="."){state.theta-=.08;}
+      else return;
+      state.target.add(shift);state.camera.position.add(shift);
+      if(key===","||key==="."){
+        const h=Math.cos(state.phi)*state.radius;
+        state.camera.position.set(
+          state.target.x+Math.sin(state.theta)*h,
+          state.target.y+Math.sin(state.phi)*state.radius,
+          state.target.z+Math.cos(state.theta)*h
+        );
+      }
+      state.camera.lookAt(state.target);event.preventDefault();
+    };
     element.addEventListener("contextmenu",onContextMenu);
     element.addEventListener("mousedown",onMouseDown);
+    element.addEventListener("keydown",onKeyDown);
     element.addEventListener("wheel",onWheel,{passive:false});
     window.addEventListener("mousemove",onMouseMove);
     window.addEventListener("mouseup",onMouseUp);
     return()=>{
       element.removeEventListener("contextmenu",onContextMenu);
       element.removeEventListener("mousedown",onMouseDown);
+      element.removeEventListener("keydown",onKeyDown);
       element.removeEventListener("wheel",onWheel);
       window.removeEventListener("mousemove",onMouseMove);
       window.removeEventListener("mouseup",onMouseUp);
