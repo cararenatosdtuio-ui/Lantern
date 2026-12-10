@@ -1,0 +1,50 @@
+{
+  "name": "lantern-studio-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Windows desktop application for LANTERN Studio",
+  "main": "main.cjs",
+  "scripts": {
+    "make:icon": "node ./scripts/make-icon.cjs",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "png-to-ico": "^2.1.8"
+  },
+  "build": {
+    "appId": "com.lantern.studio.desktop",
+    "productName": "LANTERN Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "app"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "../assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LANTERN Studio"
+    }
+  }
+}
