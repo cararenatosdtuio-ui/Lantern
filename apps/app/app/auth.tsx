@@ -40,7 +40,7 @@ export default function AuthScreen() {
         <Text style={s.title}>{mode==="login"?"다시 만나서 반가워요.":"랜턴에 오신 것을 환영해요."}</Text>
         <Text style={s.desc}>계정으로 로그인하면 제작물과 커뮤니티 기능을 이용할 수 있어요.</Text>
         {mode==="register"&&<TextInput style={s.input} value={username} onChangeText={setUsername} placeholder="사용자 이름 (3~24자)" placeholderTextColor="#777" autoCapitalize="none" maxLength={24}/>}
-        <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="이메일" placeholderTextColor="#777" autoCapitalize="none" keyboardType="email-address"/>
+        <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="이메일 또는 사용자 이름" placeholderTextColor="#777" autoCapitalize="none" keyboardType="email-address"/>
         <TextInput style={s.input} value={password} onChangeText={setPassword} placeholder="비밀번호 (10자 이상)" placeholderTextColor="#777" secureTextEntry/>
         {!!error&&<Text style={s.error}>{error}</Text>}
         <Pressable style={[s.primary,busy&&{opacity:.6}]} onPress={submit} disabled={busy||!email.trim()||password.length< (mode==="login"?1:10)||(mode==="register"&&username.trim().length<3)}>
