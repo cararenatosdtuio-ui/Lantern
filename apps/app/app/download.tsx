@@ -3,8 +3,8 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-na
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
-const WINDOWS_ARTIFACT = "https://github.com/cararenatosdtuio-ui/Lantern/actions/runs/48548732987/artifacts/16406557263";
-const ANDROID_ARTIFACT = "https://github.com/cararenatosdtuio-ui/Lantern/actions/runs/48551162585/artifacts/16407889952";
+const WINDOWS_DOWNLOAD = "https://github.com/cararenatosdtuio-ui/Lantern/releases/download/beta-latest/LANTERN-Setup-0.2.0.exe";
+const ANDROID_DOWNLOAD = "https://github.com/cararenatosdtuio-ui/Lantern/releases/download/beta-latest/app-debug.apk";
 const IOS_STATUS = "https://github.com/cararenatosdtuio-ui/Lantern";
 const HOME = "https://lantern-platform.onrender.com";
 
@@ -61,7 +61,7 @@ export default function DownloadScreen() {
         <Text style={s.title}>다운로드 센터</Text>
         <Text style={s.desc}>
           현재 테스트용으로 빌드에 성공한 Windows 설치 파일과 Android APK를 받을 수 있습니다.
-          각 버튼을 누르면 LANTERN 공식 GitHub 빌드 아티팩트 다운로드로 이동합니다.
+          버튼을 누르면 설치 파일이 바로 다운로드됩니다. 테스트용 Windows EXE와 Android APK를 제공합니다.
         </Text>
 
         <PlatformCard
@@ -72,7 +72,7 @@ export default function DownloadScreen() {
           icon="logo-windows"
           accent="#76BFFF"
           action="Windows 설치 파일 받기"
-          onPress={() => Linking.openURL(WINDOWS_ARTIFACT)}
+          onPress={() => Linking.openURL(WINDOWS_DOWNLOAD)}
         />
 
         <PlatformCard
@@ -83,7 +83,7 @@ export default function DownloadScreen() {
           icon="logo-android"
           accent="#8BE2A2"
           action="Android APK 받기"
-          onPress={() => Linking.openURL(ANDROID_ARTIFACT)}
+          onPress={() => Linking.openURL(ANDROID_DOWNLOAD)}
         />
 
         <PlatformCard
