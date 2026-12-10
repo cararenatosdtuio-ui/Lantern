@@ -4,7 +4,7 @@ import {Text,View} from "react-native";
 import * as THREE from "three";
 
 export type SceneObject={
-  id:string;type:"Block"|"Sphere"|"Cylinder"|"Cone"|"Wedge"|"Plane"|"Spawn"|"Light";name:string;
+  id:string;type:"Baseplate"|"Block"|"Sphere"|"Cylinder"|"Cone"|"Wedge"|"Plane"|"Spawn"|"Light";name:string;
   x:number;y:number;z:number;sx:number;sy:number;sz:number;color:string;
   rx?:number;ry?:number;rz?:number;roughness?:number;metalness?:number;opacity?:number;
 };
@@ -51,6 +51,12 @@ function applyObjects(native:NativeScene,objects:SceneObject[]){
     if(item.type==="Plane")mesh.rotation.x-=Math.PI/2;
     mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.sceneId=item.id;
     native.group.add(mesh);native.meshes.set(item.id,mesh);
+    if(item.type==="Baseplate"){
+      const divisions=Math.max(4,Math.round(Math.min(item.sx,item.sz)/4));
+      const plateGrid=new THREE.GridHelper(Math.min(item.sx,item.sz),divisions,0x40596D,0x7891A2);
+      plateGrid.position.set(item.x,item.y+item.sy/2+.012,item.z);
+      native.group.add(plateGrid);
+    }
     if(item.type==="Light"){
       const lamp=new THREE.PointLight(item.color,12,14);
       lamp.position.set(0,.15,0);mesh.add(lamp);
