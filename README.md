@@ -2,95 +2,73 @@
 
 **CREATE YOUR OWN WORLD.**
 
-LANTERN is an independent cross-platform game discovery, creation, and social platform. The initial codebase targets **Web, Android, and iOS** from a TypeScript monorepo.
+LANTERN is an independent game discovery, creation, and community platform targeting **Web, Android, and iOS**.
 
-> Current status: foundation prototype. Sample worlds are demonstration content; production accounts, multiplayer, payments, creator payouts, and the 3D editor/runtime are not live yet.
+> Status: active prototype foundation. This repository contains working application/API foundations and initial persistent backend routes. It is not yet a production-ready Roblox-scale game platform.
 
 ## Product areas
 
-- **Discover** — browse and search community-created worlds.
-- **Play** — open a world details page and prepare a game session.
-- **Avatar** — planned shared 3D identity and inventory.
-- **Studio** — planned visual editor and scripting tools.
-- **Community** — planned profiles, friends, groups, and messaging.
-- **Marketplace** — planned creator items and asset catalog.
+- Discover and search public worlds.
+- User accounts and creator profiles.
+- Friends and world message history.
+- World drafts, editing metadata, and publishing state.
+- Avatar, inventory, marketplace, creator tools and game runtime are in the roadmap.
+- **Payments: Korean won bank transfer only.** No card, carrier billing, Google Play, Apple IAP, or wallet checkout is enabled.
 
-## Stack
+## Technology
 
-- Expo + React Native + Expo Router + TypeScript for the shared client.
-- Expo Web for browser delivery.
-- Node.js + Express for the API foundation.
-- Shared TypeScript contracts in `packages/shared`.
-- PostgreSQL is the planned production data store; local prototype data is intentionally in-memory.
+- Expo, React Native, Expo Router, TypeScript, Expo Web.
+- Node.js, Express, PostgreSQL.
+- JWT sessions, bcrypt password hashing, Zod input validation, Helmet security headers and rate limiting.
 
-## Repository layout
+## Repository structure
 
 ```
-apps/
-  mobile/       Expo app for web, Android, and iOS
-  api/          Node.js API
-packages/
-  shared/       Shared contracts and product metadata
+apps/app/                 Shared Web / Android / iOS client
+apps/api/                 Express API
+apps/api/migrations/      PostgreSQL schema migrations
+packages/shared/          Shared TypeScript contracts
+docs/                     Payment policy and delivery roadmap
+docker-compose.yml        Local PostgreSQL service
 ```
 
-## Local development
+## Local setup
 
-Requirements: Node.js 20+, npm 10+.
+Requirements: Node.js 20+, npm 10+, Docker Desktop (for local PostgreSQL).
 
-```bash
-npm install
-cp .env.example apps/api/.env
-npm run web
-```
+1. Install packages: `npm install`
+2. Start PostgreSQL: `docker compose up -d postgres`
+3. Copy `apps/api/.env.example` to `apps/api/.env`, set strong random secrets, and set bank account details only in the private deployment environment.
+4. Start API: `npm run api`
+5. Start app: `npm run web`
 
-Other client targets:
+Android development requires Android Studio/Android SDK. Native iOS builds require macOS and Xcode.
 
-```bash
-npm run android
-npm run ios
-```
-
-Start the API in another terminal:
-
-```bash
-npm run api
-```
-
-The iOS simulator and native iOS builds require macOS and Xcode. Android builds require Android Studio/Android SDK.
-
-## API
+## API overview
 
 - `GET /health`
 - `GET /api/v1/platform`
-- `GET /api/v1/games`
-- `GET /api/v1/games/:id`
+- `GET /api/v1/games`, `GET /api/v1/games/:id`
+- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`
+- `GET/PATCH /api/v1/me`
+- `GET /api/v1/friends`, friend request and accept endpoints
+- `GET/POST /api/v1/worlds`, edit and publish endpoints
+- `GET/POST /api/v1/worlds/:id/messages`
+- `POST/GET /api/v1/payments/orders` (bank transfer only)
 
-## Build principles
+See [docs/PAYMENTS.md](docs/PAYMENTS.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
-1. Keep identity, world metadata, inventory, and social data behind server APIs.
-2. Share product logic and TypeScript contracts across clients.
-3. Use platform-specific native modules only where web/mobile capabilities differ.
-4. Never present mock data, fake auth, or placeholder purchases as production functionality.
-5. Add moderation, privacy controls, rate limits, audit logs, and security reviews before public launch.
+## Safe incremental development
+
+All changes are committed as new Git commits on the existing `main` branch. Earlier commits remain in Git history; updates replace the current file version but do not erase its previous committed versions. Do not force-push or rewrite history.
 
 ## Brand
 
 - Name: **LANTERN**
-- Symbol: minimal violet magical lantern with a flame and star details.
-- Theme: premium dark, near-black surfaces, violet highlights.
+- Visual direction: premium dark UI with violet highlights.
+- Symbol direction: minimal magical lantern with flame/star details; no Roblox-like tilted square.
 - Tagline: **CREATE YOUR OWN WORLD.**
 
-## Roadmap
+## Important production gates
 
-- [x] Cross-platform Expo foundation
-- [x] Responsive discovery prototype
-- [x] API health and sample world endpoints
-- [ ] Secure registration and login
-- [ ] PostgreSQL persistence and migrations
-- [ ] Profiles, friends, presence, and messaging
-- [ ] Creator publishing and asset storage
-- [ ] Avatar and inventory
-- [ ] Multiplayer session orchestration
-- [ ] Studio editor and game runtime
-- [ ] Marketplace, wallet ledger, payments, and creator payouts
-- [ ] Production observability, moderation, privacy, and release review
+The current code is not a complete production release. A real 3D engine/runtime, multiplayer orchestration, full Studio editor, avatars, inventory, asset marketplace, moderation/admin tools, live messaging, payment reconciliation, privacy/security reviews, app signing and store approvals remain to be implemented and tested. Never treat demo worlds or pending bank transfers as production features.
