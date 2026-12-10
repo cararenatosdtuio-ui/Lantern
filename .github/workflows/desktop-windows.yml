@@ -2,6 +2,7 @@ name: LANTERN Windows desktop build
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["desktop-v*"]
 permissions:
   contents: write
