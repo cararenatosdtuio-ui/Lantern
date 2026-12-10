@@ -103,6 +103,19 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
       latest.current.onSelect(intersections.length?String(intersections[0].object.userData.sceneId):null);
     };
     renderer.domElement.addEventListener("pointerdown",pick);
+    const focusSelected=(event:KeyboardEvent)=>{
+      if(event.key.toLowerCase()!=="f")return;
+      const target=event.target as HTMLElement|null;
+      if(target&&["INPUT","TEXTAREA"].includes(target.tagName))return;
+      const mesh=latest.current.selected?byId.get(latest.current.selected):null;
+      if(!mesh)return;
+      const direction=camera.position.clone().sub(orbit.target).normalize();
+      const distance=Math.max(8,camera.position.distanceTo(orbit.target));
+      orbit.target.copy(mesh.position);
+      camera.position.copy(mesh.position).addScaledVector(direction,distance);
+      camera.updateProjectionMatrix();
+    };
+    window.addEventListener("keydown",focusSelected);
 
     const resize=()=>{
       const width=Math.max(el.clientWidth,1),height=Math.max(el.clientHeight,1);
@@ -115,6 +128,7 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
     return()=>{
       cancelAnimationFrame(frame);observer.disconnect();
       renderer.domElement.removeEventListener("pointerdown",pick);
+      window.removeEventListener("keydown",focusSelected);
       gizmo.detach();gizmo.dispose();orbit.dispose();
       scene.traverse((node)=>{
         const mesh=node as THREE.Mesh;mesh.geometry?.dispose();
