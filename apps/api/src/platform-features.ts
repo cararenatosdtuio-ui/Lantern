@@ -46,7 +46,7 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
     const cursor = typeof req.query.before === "string" ? req.query.before : null;
     const viewer = typeof req.headers.authorization === "string" ? null : null;
     const result = await pool.query(
-      `SELECT p.id,p.body,p.attachment_url,p.created_at,u.id AS author_id,u.username,u.display_name,u.verified_at AS author_verified_at,
+      `SELECT p.id,p.body,p.attachment_url,p.created_at,u.id AS author_id,u.username,u.display_name,u.verified_at AS author_verified_at,u.role AS author_role,
         (SELECT COUNT(*)::int FROM community_comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count
        FROM community_posts p JOIN users u ON u.id=p.author_id
        WHERE p.status='published' AND ($1::timestamptz IS NULL OR p.created_at<$1)
@@ -355,7 +355,7 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
     const exists=await pool.query("SELECT id FROM lantern_groups WHERE id=$1",[req.params.id]);
     if (!exists.rowCount) return res.status(404).json({error:"GROUP_NOT_FOUND"});
     const r=await pool.query(
-      `SELECT u.id,u.username,u.display_name,u.verified_at,m.role,m.joined_at
+      `SELECT u.id,u.username,u.display_name,u.verified_at,u.role AS account_role,m.role,m.joined_at
        FROM lantern_group_members m JOIN users u ON u.id=m.user_id
        WHERE m.group_id=$1 ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,m.joined_at ASC`,
       [req.params.id]);
