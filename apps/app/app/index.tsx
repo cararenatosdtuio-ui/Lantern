@@ -101,20 +101,20 @@ export default function Home() {
     <View style={s.topbar}>
       <Pressable onPress={()=>go("/")}><Brand/></Pressable>
       {!compact && <View style={s.topLinks}>
-        <Pressable style={s.topLinkActive}><Text style={s.topLinkActiveText}>둘러보기</Text></Pressable>
-        <Pressable onPress={()=>go("/studio")}><Text style={s.topLink}>제작 스튜디오</Text></Pressable>
-        <Pressable onPress={()=>go("/community")}><Text style={s.topLink}>커뮤니티</Text></Pressable>
-        <Pressable onPress={()=>go("/friends")}><Text style={s.topLink}>친구</Text></Pressable>
-        <Pressable onPress={()=>go("/market")}><Text style={s.topLink}>마켓</Text></Pressable>
-        <Pressable onPress={()=>go("/avatar")}><Text style={s.topLink}>아바타</Text></Pressable>
-        <Pressable onPress={()=>go("/wallet")}><Text style={s.topLink}>LC 지갑</Text></Pressable>
+        <Pressable style={[s.topLinkActive,s.topNavItem]}><Ionicons name="compass" size={15} color="#E9D9FF"/><Text style={s.topLinkActiveText}>둘러보기</Text></Pressable>
+        <Pressable onPress={()=>go("/studio")} style={s.topNavItem}><Ionicons name="cube-outline" size={15} color="#AFA0C0"/><Text style={s.topLink}>제작 스튜디오</Text></Pressable>
+        <Pressable onPress={()=>go("/community")} style={s.topNavItem}><Ionicons name="people-outline" size={15} color="#AFA0C0"/><Text style={s.topLink}>커뮤니티</Text></Pressable>
+        <Pressable onPress={()=>go("/friends")} style={s.topNavItem}><Ionicons name="person-add-outline" size={15} color="#AFA0C0"/><Text style={s.topLink}>친구</Text></Pressable>
+        <Pressable onPress={()=>go("/market")} style={s.topNavItem}><Ionicons name="storefront-outline" size={15} color="#AFA0C0"/><Text style={s.topLink}>마켓</Text></Pressable>
+        <Pressable onPress={()=>go("/avatar")} style={s.topNavItem}><Ionicons name="person-circle-outline" size={15} color="#AFA0C0"/><Text style={s.topLink}>아바타</Text></Pressable>
+        <Pressable onPress={()=>go("/wallet")} style={s.topNavItem}><Ionicons name="wallet-outline" size={15} color="#AFA0C0"/><Text style={s.topLink}>LC 지갑</Text></Pressable>
       </View>}
       <View style={s.topRight}>
         {!compact && <Pressable style={s.downloadLink} onPress={()=>go("/download")}><Ionicons name="download-outline" size={17} color="#C8B9DA"/><Text style={s.downloadText}>앱 다운로드</Text></Pressable>}
-        <Pressable style={s.loginButton} onPress={()=>go("/wallet")}><Text style={s.loginText}>LC 지갑</Text></Pressable>
-        <Pressable style={s.loginButton} onPress={()=>go("/account")}><Text style={s.loginText}>내 계정</Text></Pressable>
-        <Pressable style={s.loginButton} onPress={()=>go("/auth")}><Text style={s.loginText}>로그인</Text></Pressable>
-        <Pressable style={s.joinButton} onPress={()=>go("/auth")}><Text style={s.joinText}>무료로 시작</Text></Pressable>
+        <Pressable style={[s.loginButton,s.topNavItem]} onPress={()=>go("/wallet")}><Ionicons name="wallet-outline" size={15} color="#E1D6EA"/><Text style={s.loginText}>LC 지갑</Text></Pressable>
+        <Pressable style={[s.loginButton,s.topNavItem]} onPress={()=>go("/account")}><Ionicons name="person-circle-outline" size={16} color="#E1D6EA"/><Text style={s.loginText}>내 계정</Text></Pressable>
+        <Pressable style={[s.loginButton,s.topNavItem]} onPress={()=>go("/auth")}><Ionicons name="log-in-outline" size={16} color="#E1D6EA"/><Text style={s.loginText}>로그인</Text></Pressable>
+        <Pressable style={[s.joinButton,s.topNavItem]} onPress={()=>go("/auth")}><Ionicons name="rocket-outline" size={15} color="#21152E"/><Text style={s.joinText}>무료로 시작</Text></Pressable>
       </View>
     </View>
 
@@ -215,7 +215,7 @@ const s=StyleSheet.create({
 safe:{flex:1,backgroundColor:"#0D0B12"},
 topbar:{height:68,paddingHorizontal:26,borderBottomWidth:1,borderBottomColor:"#282230",flexDirection:"row",alignItems:"center",justifyContent:"space-between",backgroundColor:"#100D16",gap:20},
 brand:{flexDirection:"row",alignItems:"center",gap:10},brandMark:{width:34,height:34,borderRadius:11,backgroundColor:"#342347",borderWidth:1,borderColor:"#73549B",alignItems:"center",justifyContent:"center"},brandName:{color:"#F5F0FC",fontSize:17,fontWeight:"900",letterSpacing:3},
-topLinks:{flex:1,flexDirection:"row",alignItems:"center",gap:32,marginLeft:48},topLink:{color:"#A59AAD",fontSize:13,fontWeight:"700"},topLinkActive:{height:68,justifyContent:"center",borderBottomWidth:2,borderBottomColor:"#B78DEB",paddingHorizontal:4},topLinkActiveText:{color:"#E9D9FF",fontSize:13,fontWeight:"900"},topRight:{flexDirection:"row",alignItems:"center",gap:14},downloadLink:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:8},downloadText:{color:"#C8BBD4",fontSize:12,fontWeight:"700"},loginButton:{paddingHorizontal:12,paddingVertical:10},loginText:{color:"#E1D6EA",fontSize:12,fontWeight:"800"},joinButton:{backgroundColor:"#D4B6F5",paddingHorizontal:17,paddingVertical:11,borderRadius:9},joinText:{color:"#21152E",fontSize:12,fontWeight:"900"},
+topLinks:{flex:1,flexDirection:"row",alignItems:"center",gap:20,marginLeft:34},topNavItem:{flexDirection:"row",alignItems:"center",gap:7},topLink:{color:"#A59AAD",fontSize:13,fontWeight:"700"},topLinkActive:{height:68,justifyContent:"center",borderBottomWidth:2,borderBottomColor:"#B78DEB",paddingHorizontal:4},topLinkActiveText:{color:"#E9D9FF",fontSize:13,fontWeight:"900"},topRight:{flexDirection:"row",alignItems:"center",gap:14},downloadLink:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:8},downloadText:{color:"#C8BBD4",fontSize:12,fontWeight:"700"},loginButton:{paddingHorizontal:12,paddingVertical:10},loginText:{color:"#E1D6EA",fontSize:12,fontWeight:"800"},joinButton:{backgroundColor:"#D4B6F5",paddingHorizontal:17,paddingVertical:11,borderRadius:9},joinText:{color:"#21152E",fontSize:12,fontWeight:"900"},
 body:{flex:1,flexDirection:"row"},sidebar:{width:224,borderRightWidth:1,borderRightColor:"#282230",paddingHorizontal:17,paddingTop:27,paddingBottom:18,backgroundColor:"#100D16"},sideLabel:{color:"#746B7E",fontSize:9,fontWeight:"900",letterSpacing:2,marginHorizontal:12,marginBottom:12,marginTop:10},sideItem:{height:43,borderRadius:9,flexDirection:"row",alignItems:"center",gap:13,paddingHorizontal:12,marginBottom:4},sideItemActive:{height:43,borderRadius:9,flexDirection:"row",alignItems:"center",gap:13,paddingHorizontal:12,marginBottom:4,backgroundColor:"#30213F"},sideText:{color:"#A69BAF",fontSize:12,fontWeight:"700"},sideActiveText:{color:"#E9D9FF",fontSize:12,fontWeight:"900"},sideDivider:{height:1,backgroundColor:"#2B2433",marginVertical:17},sidebarBottom:{marginTop:"auto"},sidebarPromo:{backgroundColor:"#21182D",borderWidth:1,borderColor:"#49365D",borderRadius:13,padding:14},promoTitle:{color:"#F0E6FB",fontSize:13,fontWeight:"900",marginTop:12},promoBody:{color:"#A99DB4",fontSize:10,lineHeight:16,marginTop:5},promoButton:{backgroundColor:"#D1B1F4",borderRadius:7,paddingVertical:9,alignItems:"center",marginTop:13},promoButtonText:{color:"#241731",fontSize:11,fontWeight:"900"},sideFoot:{color:"#5F5669",fontSize:9,letterSpacing:1,marginTop:18,marginLeft:4},
 mainScroll:{flex:1},mainContent:{paddingHorizontal:widthPad(30),paddingTop:28,paddingBottom:65,maxWidth:1480,width:"100%",alignSelf:"center"},
 welcomeRow:{flexDirection:"row",alignItems:"flex-end",justifyContent:"space-between",gap:12,marginBottom:22},welcomeEyebrow:{color:"#A78AC8",fontSize:9,fontWeight:"900",letterSpacing:2.4,marginBottom:7},welcomeTitle:{color:"#F4EFF9",fontSize:compactFont(25),fontWeight:"900",letterSpacing:-.6},onlinePill:{flexDirection:"row",alignItems:"center",gap:7,borderWidth:1,borderColor:"#3B3343",borderRadius:30,paddingHorizontal:11,paddingVertical:7},statusDot:{width:6,height:6,borderRadius:4,backgroundColor:"#B99BEB"},onlineText:{color:"#B9AEC5",fontSize:8,fontWeight:"900",letterSpacing:1.1},
