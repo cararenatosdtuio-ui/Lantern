@@ -225,7 +225,7 @@ async function bootstrapDeveloperAccount() {
   const email = process.env.LANTERN_DEVELOPER_EMAIL?.toLowerCase();
   const password = process.env.LANTERN_DEVELOPER_PASSWORD;
   if (!username || !email || !password) return;
-  if (username !== "Lantern" || password.length < 10 || !/^[^@]+@[^@]+\\.[^@]+$/.test(email)) {
+  if (username !== "Lantern" || password.length < 10 || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) {
     throw new Error("DEVELOPER_BOOTSTRAP_CONFIGURATION_INVALID");
   }
   const existing = await pool.query("SELECT id,username,email FROM users WHERE lower(email)=lower($1) OR username=$2", [email, username]);
