@@ -38,8 +38,12 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
   app.get("/api/v1/wallet", auth, async (req, res) => {
     if (!pool) return unavailable(res);
     await pool.query("INSERT INTO wallet_accounts(user_id) VALUES($1) ON CONFLICT(user_id) DO NOTHING", [userId(req)]);
-    const result = await pool.query("SELECT balance,updated_at FROM wallet_accounts WHERE user_id=$1", [userId(req)]);
-    return res.json({ currency: "LC", balance: Number(result.rows[0].balance), cashConversion: false, transfersEnabled: false, packages });
+    const [result, profile] = await Promise.all([
+      pool.query("SELECT balance,updated_at FROM wallet_accounts WHERE user_id=$1", [userId(req)]),
+      pool.query("SELECT role FROM users WHERE id=$1", [userId(req)])
+    ]);
+    const unlimited = ["developer", "admin"].includes(profile.rows[0]?.role);
+    return res.json({ currency: "LC", balance: unlimited ? "INF" : Number(result.rows[0].balance), unlimited, cashConversion: false, transfersEnabled: false, packages });
   });
 
   app.get("/api/v1/wallet/transactions", auth, async (req, res) => {
@@ -128,15 +132,19 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
         const price = Number(item.price_lc);
         const account = await client.query("SELECT balance FROM wallet_accounts WHERE user_id=$1 FOR UPDATE", [userId(req)]);
         if (!account.rowCount) throw new Error("WALLET_NOT_FOUND");
+        const profile = await client.query("SELECT role FROM users WHERE id=$1", [userId(req)]);
+        const unlimited = ["developer", "admin"].includes(profile.rows[0]?.role);
         const balance = Number(account.rows[0].balance);
-        if (balance < price) throw new Error("INSUFFICIENT_LC");
-        const nextBalance = balance - price;
-        await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1", [userId(req), nextBalance]);
+        if (!unlimited && balance < price) throw new Error("INSUFFICIENT_LC");
+        const nextBalance = unlimited ? balance : balance - price;
+        if (!unlimited) {
+          await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1", [userId(req), nextBalance]);
+        }
         const ledger = await client.query(
           "INSERT INTO wallet_ledger(user_id,kind,amount,balance_after,reference_type,reference_id,description,idempotency_key) VALUES($1,'purchase',$2,$3,'item',$4,$5,$6) RETURNING id,amount,balance_after",
           [userId(req), -price, nextBalance, item.id, item.title, parsed.data.idempotencyKey]
         );
-        return { duplicate: false, transaction: ledger.rows[0] };
+        return { duplicate: false, transaction: ledger.rows[0], unlimited };
       });
       return res.json({ ...result, balance: Number(result.transaction.balance_after) });
     } catch (error: any) {
