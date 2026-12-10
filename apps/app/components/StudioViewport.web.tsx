@@ -30,7 +30,7 @@ export default function StudioViewport({objects,selected,onSelect}:Props){
  },[]);
  useEffect(()=>{
   const g=group.current;if(!g)return;
-  while(g.children.length){const o=g.children.pop()!;o.traverse(n=>{const m=n as THREE.Mesh;m.geometry?.dispose();if(Array.isArray(m.material))m.material.forEach(x=>x.dispose());else m.material?.dispose();});}
+  while(g.children.length){const o=g.children[0];g.remove(o);o.traverse(n=>{const m=n as THREE.Mesh;m.geometry?.dispose();if(Array.isArray(m.material))m.material.forEach(x=>x.dispose());else m.material?.dispose();});}
   for(const item of objects){
    const geometry=item.type==="Spawn"?new THREE.CylinderGeometry(Math.max(item.sx,item.sz)*.5,Math.max(item.sx,item.sz)*.5,.25,32):item.type==="Light"?new THREE.SphereGeometry(.45,20,16):new THREE.BoxGeometry(Math.max(.1,item.sx),Math.max(.1,item.sy),Math.max(.1,item.sz));
    const material=new THREE.MeshStandardMaterial({color:item.color,roughness:.62,emissive:item.type==="Light"?item.color:"#000000",emissiveIntensity:item.type==="Light"?.45:0});
