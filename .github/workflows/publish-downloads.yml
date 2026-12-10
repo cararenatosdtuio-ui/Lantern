@@ -5,9 +5,9 @@ on:
     branches: [main]
     paths:
       - "apps/app/**"
+      - "!apps/app/app/download.tsx"
       - "apps/desktop/**"
       - "package.json"
-      - ".github/workflows/publish-downloads.yml"
   workflow_dispatch:
 
 permissions:
