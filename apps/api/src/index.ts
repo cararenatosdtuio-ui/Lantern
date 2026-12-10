@@ -78,7 +78,23 @@ app.get("/health", async (_req, res) => {
   if (pool) { try { await pool.query("SELECT 1"); database = "connected"; } catch { database = "error"; } }
   return res.json({ ok: database !== "error", service: "lantern-api", version: "0.2.0", database });
 });
-app.get("/api/v1/platform", (_req, res) => res.json({ name: "LANTERN", tagline: "CREATE YOUR OWN WORLD.", status: "prototype", clients: ["web","android","ios"], paymentMethods: ["bank_transfer"] }));
+app.get("/api/v1/platform", (_req, res) => res.json({
+  name: "LANTERN",
+  tagline: "CREATE YOUR OWN WORLD.",
+  status: "prototype",
+  clients: ["web","windows","android","ios"],
+  features: ["studio","worlds","community","friends","avatar","market","wallet","versioning"],
+  payments: {
+    website: {
+      tossPayments: Boolean(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY),
+      bankTransfer: Boolean(process.env.TRANSFER_BANK_NAME && process.env.TRANSFER_ACCOUNT_NUMBER && process.env.TRANSFER_ACCOUNT_HOLDER),
+      websiteBonusPercent: 20
+    },
+    android: { storeBilling: "not_configured" },
+    ios: { storeBilling: "not_configured" }
+  },
+  payout: { creatorBankSettlement: "not_configured", lcCashout: false }
+}));
 app.get("/api/v1/games", async (req, res) => {
   if (!pool) return res.json({ items: demoWorlds, source: "demo" });
   const q = String(req.query.q || "").trim().slice(0, 80);
