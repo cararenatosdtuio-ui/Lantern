@@ -7,9 +7,52 @@ export type RuntimeObject = {
   id: string; type: "Baseplate" | "Block" | "Sphere" | "Cylinder" | "Cone" | "Wedge" | "Plane" | "Spawn" | "Light"; name: string;
   x: number; y: number; z: number; sx: number; sy: number; sz: number; rx?:number; ry?:number; rz?:number; color: string; roughness?:number;metalness?:number;opacity?:number;
 };
-type Props = { objects: RuntimeObject[] };
+type Props = { objects: RuntimeObject[]; avatarRig?: "R6" | "R15" };
 
-export default function WorldRuntime({ objects }: Props) {
+function clearAvatar(group:THREE.Group){
+  while(group.children.length){
+    const child=group.children[0];group.remove(child);
+    child.traverse(node=>{
+      const mesh=node as THREE.Mesh;mesh.geometry?.dispose();
+      const material=mesh.material;
+      if(Array.isArray(material))material.forEach(part=>part.dispose());
+      else material?.dispose();
+    });
+  }
+}
+function fillAvatar(group:THREE.Group,rig:"R6"|"R15"){
+  clearAvatar(group);
+  const skin="#F4D24D",shirt="#3478C9",pants="#31965B";
+  const parts=rig==="R6"?[
+    {name:"Torso",size:[.72,.82,.38],pos:[0,0,0],color:shirt},
+    {name:"Head",size:[.48,.48,.42],pos:[0,.73,0],color:skin},
+    {name:"LeftArm",size:[.2,.78,.28],pos:[-.46,0,0],color:skin},
+    {name:"RightArm",size:[.2,.78,.28],pos:[.46,0,0],color:skin},
+    {name:"LeftLeg",size:[.27,.72,.32],pos:[-.19,-.53,0],color:pants},
+    {name:"RightLeg",size:[.27,.72,.32],pos:[.19,-.53,0],color:pants}
+  ]:[
+    {name:"Head",size:[.48,.48,.42],pos:[0,.78,0],color:skin},
+    {name:"UpperTorso",size:[.72,.48,.38],pos:[0,.25,0],color:shirt},
+    {name:"LowerTorso",size:[.72,.27,.38],pos:[0,-.11,0],color:shirt},
+    {name:"LeftUpperArm",size:[.2,.39,.28],pos:[-.46,.24,0],color:skin},
+    {name:"LeftLowerArm",size:[.18,.36,.26],pos:[-.46,-.15,0],color:skin},
+    {name:"LeftHand",size:[.2,.17,.28],pos:[-.46,-.42,0],color:skin},
+    {name:"RightUpperArm",size:[.2,.39,.28],pos:[.46,.24,0],color:skin},
+    {name:"RightLowerArm",size:[.18,.36,.26],pos:[.46,-.15,0],color:skin},
+    {name:"RightHand",size:[.2,.17,.28],pos:[.46,-.42,0],color:skin},
+    {name:"LeftUpperLeg",size:[.27,.39,.32],pos:[-.19,-.48,0],color:pants},
+    {name:"LeftLowerLeg",size:[.25,.36,.3],pos:[-.19,-.84,0],color:pants},
+    {name:"LeftFoot",size:[.29,.14,.42],pos:[-.19,-1.04,.035],color:pants},
+    {name:"RightUpperLeg",size:[.27,.39,.32],pos:[.19,-.48,0],color:pants},
+    {name:"RightLowerLeg",size:[.25,.36,.3],pos:[.19,-.84,0],color:pants},
+    {name:"RightFoot",size:[.29,.14,.42],pos:[.19,-1.04,.035],color:pants}
+  ];
+  for(const part of parts){
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(...part.size as [number,number,number]),new THREE.MeshStandardMaterial({color:part.color,roughness:.72}));
+    mesh.name=part.name;mesh.position.set(...part.pos as [number,number,number]);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+  }
+}
+\nexport default function WorldRuntime({ objects, avatarRig="R6" }: Props) {
   const host = useRef<any>(null);
   const latest = useRef(objects);
   latest.current = objects;
@@ -65,13 +108,11 @@ export default function WorldRuntime({ objects }: Props) {
 
     const world = new THREE.Group();
     scene.add(world);
-    const player = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.38, 0.78, 5, 10),
-      new THREE.MeshStandardMaterial({ color: "#c9a6ff", roughness: 0.48, emissive: "#49316c", emissiveIntensity: 0.28 })
-    );
+    const player = new THREE.Group();
+    fillAvatar(player,latestRig.current);
     player.position.set(spawnPoint?.x ?? 0, 0.95, spawnPoint?.z ?? 0);
+    playerRef.current=player;
     camera.position.set((spawnPoint?.x ?? 0) + 8, 8, (spawnPoint?.z ?? 0) + 11);
-    player.castShadow = true;
     scene.add(player);
 
     const makeWorld = () => {
@@ -205,7 +246,7 @@ export default function WorldRuntime({ objects }: Props) {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clearKeys);
-      controls.dispose();
+      controls.dispose();\n      playerRef.current=null;
       scene.traverse((node) => {
         const mesh = node as THREE.Mesh;
         mesh.geometry?.dispose();
