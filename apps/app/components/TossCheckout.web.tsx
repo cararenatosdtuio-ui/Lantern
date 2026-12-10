@@ -13,6 +13,13 @@ declare global {
   }
 }
 
+type TossWidgets = {
+  setAmount: (amount: { currency: "KRW"; value: number }) => Promise<void>;
+  renderPaymentMethods: (args: { selector: string }) => Promise<void>;
+  renderAgreement: (args: { selector: string }) => Promise<void>;
+  requestPayment: (args: { orderId: string; orderName: string; successUrl: string; failUrl: string }) => Promise<void>;
+};
+
 type Props = {
   clientKey: string;
   customerKey: string;
@@ -42,7 +49,7 @@ function loadTossSdk(): Promise<void> {
 }
 
 export default function TossCheckout({ clientKey, customerKey, orderId, orderName, amount, onError }: Props) {
-  const widgetsRef = useRef<ReturnType<NonNullable<Window["TossPayments"]>>["widgets"] extends (args: any) => infer T ? T : never | null>(null);
+  const widgetsRef = useRef<TossWidgets | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
