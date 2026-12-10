@@ -70,15 +70,31 @@ app.get("/health", async (_req, res) => {
 app.get("/api/v1/platform", (_req, res) => res.json({ name: "LANTERN", tagline: "CREATE YOUR OWN WORLD.", status: "prototype", clients: ["web","android","ios"], paymentMethods: ["bank_transfer"] }));
 app.get("/api/v1/games", async (req, res) => {
   if (!pool) return res.json({ items: demoWorlds, source: "demo" });
-  const q = String(req.query.q || "").slice(0, 80);
-  const result = await pool.query("SELECT id,title,description,genre,created_at FROM worlds WHERE visibility='public' AND status='published' AND ($1='' OR title ILIKE '%'||$1||'%' OR description ILIKE '%'||$1||'%') ORDER BY created_at DESC LIMIT 60", [q]);
+  const q = String(req.query.q || "").trim().slice(0, 80);
+  const allowedGenres = ["ADVENTURE","RACING","SIMULATION","ACTION","ROLEPLAY","PUZZLE","OTHER"];
+  const genre = typeof req.query.genre === "string" ? req.query.genre.toUpperCase() : "";
+  if (genre && !allowedGenres.includes(genre)) return res.status(400).json({ error: "INVALID_GENRE" });
+  const result = await pool.query(
+    `SELECT w.id,w.title,w.description,w.genre,w.created_at,u.username AS creator
+     FROM worlds w JOIN users u ON u.id=w.owner_id
+     WHERE w.visibility='public' AND w.status='published'
+       AND ($1='' OR w.title ILIKE '%'||$1||'%' OR w.description ILIKE '%'||$1||'%')
+       AND ($2='' OR w.genre=$2)
+     ORDER BY w.created_at DESC LIMIT 60`,
+    [q, genre]
+  );
   return res.json({ items: result.rows, source: "database" });
 });
 app.get("/api/v1/games/:id", async (req, res) => {
-  if (!pool) { const world = demoWorlds.find(w => w.id === req.params.id); return world ? res.json(world) : res.status(404).json({ error: "WORLD_NOT_FOUND" }); }
-  const result = await pool.query("SELECT id,title,description,genre,owner_id,created_at FROM worlds WHERE id=$1 AND (visibility='public' OR owner_id=$2)", [req.params.id, (req as any).user?.sub || null]);
+  if (!pool) { const world = demoWorlds.find(w => w.id === req.params.id); return world ? res.json({ ...world, playable: false, scene_data: null }) : res.status(404).json({ error: "WORLD_NOT_FOUND" }); }
+  const result = await pool.query(
+    `SELECT w.id,w.title,w.description,w.genre,w.scene_data,w.created_at,u.username AS creator
+     FROM worlds w JOIN users u ON u.id=w.owner_id
+     WHERE w.id=$1 AND w.visibility='public' AND w.status='published'`,
+    [req.params.id]
+  );
   if (!result.rowCount) return res.status(404).json({ error: "WORLD_NOT_FOUND" });
-  return res.json(result.rows[0]);
+  return res.json({ ...result.rows[0], playable: Array.isArray(result.rows[0].scene_data?.objects) && result.rows[0].scene_data.objects.length > 0 });
 });
 
 app.post("/api/v1/auth/register", async (req, res) => {
@@ -188,6 +204,11 @@ app.put("/api/v1/worlds/:id/build", auth, async (req,res) => {
 
 app.get("/api/v1/worlds/:id/messages", auth, async (req,res) => {
   if (!pool) return dbRequired(res);
+  const access = await pool.query(
+    "SELECT id FROM worlds WHERE id=$1 AND ((visibility='public' AND status='published') OR owner_id=$2)",
+    [req.params.id,(req as any).user.sub]
+  );
+  if (!access.rowCount) return res.status(404).json({error:"WORLD_NOT_FOUND"});
   const r=await pool.query("SELECT m.id,m.body,m.created_at,u.username FROM world_messages m JOIN users u ON u.id=m.user_id WHERE m.world_id=$1 ORDER BY m.created_at DESC LIMIT 100",[req.params.id]);
   return res.json({items:r.rows.reverse()});
 });
@@ -195,7 +216,7 @@ app.post("/api/v1/worlds/:id/messages", auth, async (req,res) => {
   if (!pool) return dbRequired(res);
   const body=z.string().trim().min(1).max(1000).safeParse(req.body?.body);
   if (!body.success) return res.status(400).json({error:"INVALID_MESSAGE"});
-  const r=await pool.query("INSERT INTO world_messages(world_id,user_id,body) SELECT id,$2,$3 FROM worlds WHERE id=$1 AND (visibility='public' OR owner_id=$2) RETURNING id,body,created_at",[req.params.id,(req as any).user.sub,body.data]);
+  const r=await pool.query("INSERT INTO world_messages(world_id,user_id,body) SELECT id,$2,$3 FROM worlds WHERE id=$1 AND ((visibility='public' AND status='published') OR owner_id=$2) RETURNING id,body,created_at",[req.params.id,(req as any).user.sub,body.data]);
   return r.rowCount ? res.status(201).json({message:r.rows[0]}) : res.status(404).json({error:"WORLD_NOT_FOUND"});
 });
 
