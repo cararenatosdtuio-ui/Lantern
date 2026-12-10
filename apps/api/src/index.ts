@@ -1,4 +1,5 @@
 import express from "express";
+import { createHash, randomBytes } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import cors from "cors";
@@ -33,6 +34,8 @@ const dbRequired = (res: express.Response) => res.status(503).json({ error: "DAT
 const registerSchema = z.object({ username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/), email: z.string().email().max(254), password: z.string().min(10).max(128) });
 const loginSchema = z.object({ email: z.string().trim().min(1).max(254), password: z.string().min(1).max(128) });
 const passwordChangeSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(10).max(128) });
+const passwordResetRequestSchema = z.object({ email: z.string().email().max(254) });
+const passwordResetConfirmSchema = z.object({ token: z.string().min(32).max(200), newPassword: z.string().min(10).max(128) });
 const worldSchema = z.object({ title: z.string().trim().min(3).max(60), description: z.string().trim().max(2000).default(""), genre: z.enum(["ADVENTURE","RACING","SIMULATION","ACTION","ROLEPLAY","PUZZLE","OTHER"]).default("OTHER"), visibility: z.enum(["public","private"]).default("private") });
 
 const sceneSchema = z.object({ objects: z.array(z.object({
@@ -140,6 +143,68 @@ app.post("/api/v1/auth/register", async (req, res) => {
     return res.status(500).json({ error: "REGISTRATION_FAILED" });
   }
 });
+
+app.post("/api/v1/auth/password-reset/request", async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const parsed = passwordResetRequestSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_EMAIL" });
+  const generic = { message: "해당 이메일로 계정이 존재하면 비밀번호 재설정 안내를 보냈습니다." };
+  const email = parsed.data.email.trim().toLowerCase();
+  const user = await pool.query("SELECT id,email FROM users WHERE lower(email)=$1", [email]);
+  if (!user.rowCount) return res.json(generic);
+  if (!process.env.RESEND_API_KEY || !process.env.PASSWORD_RESET_FROM) {
+    console.error("Password reset email is not configured.");
+    return res.status(503).json({ error: "PASSWORD_RESET_EMAIL_NOT_CONFIGURED", message: "비밀번호 찾기 이메일 서비스가 아직 설정되지 않았습니다." });
+  }
+  const rawToken = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  await pool.query("DELETE FROM password_reset_tokens WHERE user_id=$1 OR expires_at < NOW()", [user.rows[0].id]);
+  await pool.query("INSERT INTO password_reset_tokens(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 minutes')", [user.rows[0].id, tokenHash]);
+  const origin = (process.env.SITE_ORIGIN || "https://lantern-platform.onrender.com").replace(/\/$/, "");
+  const resetUrl = origin + "/auth?resetToken=" + rawToken;
+  const emailResponse = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: process.env.PASSWORD_RESET_FROM,
+      to: [user.rows[0].email],
+      subject: "LANTERN 비밀번호 재설정",
+      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#20172b"><h1>LANTERN</h1><h2>비밀번호 재설정</h2><p>아래 버튼을 눌러 새 비밀번호를 설정하세요. 이 링크는 30분 동안 유효하며 한 번만 사용할 수 있습니다.</p><p><a href="${resetUrl}" style="display:inline-block;padding:14px 22px;background:#a77bea;color:#170f23;text-decoration:none;border-radius:8px;font-weight:bold">비밀번호 재설정</a></p><p>요청하지 않았다면 이 이메일을 무시하세요.</p></div>`
+    })
+  });
+  if (!emailResponse.ok) {
+    await pool.query("DELETE FROM password_reset_tokens WHERE token_hash=$1", [tokenHash]);
+    console.error("Password reset email provider rejected request:", emailResponse.status);
+    return res.status(502).json({ error: "PASSWORD_RESET_EMAIL_FAILED", message: "이메일 발송에 실패했습니다. 잠시 후 다시 시도해 주세요." });
+  }
+  return res.json(generic);
+});
+app.post("/api/v1/auth/password-reset/confirm", async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const parsed = passwordResetConfirmSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_RESET_REQUEST" });
+  const tokenHash = createHash("sha256").update(parsed.data.token).digest("hex");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query("SELECT user_id FROM password_reset_tokens WHERE token_hash=$1 AND expires_at>NOW() FOR UPDATE", [tokenHash]);
+    if (!found.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "RESET_TOKEN_INVALID_OR_EXPIRED", message: "재설정 링크가 만료되었거나 이미 사용됐습니다. 다시 요청해 주세요." });
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
+    await client.query("UPDATE users SET password_hash=$2 WHERE id=$1", [found.rows[0].user_id, passwordHash]);
+    await client.query("DELETE FROM password_reset_tokens WHERE user_id=$1", [found.rows[0].user_id]);
+    await client.query("COMMIT");
+    return res.json({ changed: true, message: "비밀번호가 변경됐습니다. 새 비밀번호로 로그인해 주세요." });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+});
+
 app.post("/api/v1/auth/login", async (req, res) => {
   if (!pool) return dbRequired(res);
   const parsed = loginSchema.safeParse(req.body);
