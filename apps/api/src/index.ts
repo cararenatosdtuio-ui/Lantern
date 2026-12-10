@@ -38,6 +38,7 @@ const sceneSchema = z.object({ objects: z.array(z.object({
   id: z.string().min(1).max(80), type: z.enum(["Block","Spawn","Light"]), name: z.string().min(1).max(80),
   x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000), z: z.number().finite().min(-10000).max(10000),
   sx: z.number().finite().min(0.1).max(1000), sy: z.number().finite().min(0.1).max(1000), sz: z.number().finite().min(0.1).max(1000),
+  rx: z.number().finite().default(0), ry: z.number().finite().default(0), rz: z.number().finite().default(0),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/)
 })).max(2000) });
 
