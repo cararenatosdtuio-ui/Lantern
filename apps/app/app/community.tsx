@@ -3,9 +3,10 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, Text
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import VerifiedBadge from "../components/VerifiedBadge";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
-type Post = { id:string; body:string; created_at:string; author_id:string; username:string; display_name?:string; comment_count:number };
+type Post = { id:string; body:string; created_at:string; author_id:string; username:string; display_name?:string; author_verified_at?:string|null; comment_count:number };
 type Comment = {id:string;body:string;created_at:string;author_id:string;username:string;display_name?:string};
 export default function CommunityScreen(){
   const router=useRouter();
@@ -51,7 +52,7 @@ export default function CommunityScreen(){
       <View style={s.panel}><Text style={s.panelTitle}>새 게시물</Text><TextInput style={[s.input,s.multiline]} value={body} onChangeText={setBody} placeholder="크리에이터들과 나눌 이야기를 작성하세요..." placeholderTextColor="#777" multiline maxLength={3000}/><View style={s.row}><Text style={s.hint}>{body.length}/3000</Text><Pressable style={s.primarySmall} onPress={publish} disabled={busy||!body.trim()}><Text style={s.primaryText}>게시하기</Text></Pressable></View></View>
       <View style={s.row}><Text style={s.panelTitle}>최신 게시물</Text><Pressable onPress={()=>load().catch(e=>setError(e.message))}><Text style={s.action}>새로고침 ↻</Text></Pressable></View>
       {posts.map(post=><View key={post.id} style={s.post}>
-        <View style={s.row}><View style={s.avatar}><Text style={s.avatarText}>{(post.display_name||post.username||"?").slice(0,1).toUpperCase()}</Text></View><View style={{flex:1}}><Text style={s.author}>{post.display_name||post.username}</Text><Text style={s.date}>{new Date(post.created_at).toLocaleString()}</Text></View><Pressable onPress={()=>toggleComments(post)}><Text style={s.comments}>댓글 {post.comment_count||0} · {expandedPost===post.id?"닫기":"보기"}</Text></Pressable></View>
+        <View style={s.row}><View style={s.avatar}><Text style={s.avatarText}>{(post.display_name||post.username||"?").slice(0,1).toUpperCase()}</Text></View><View style={{flex:1}}><View style={{flexDirection:"row",alignItems:"center",gap:4}}><Text style={s.author}>{post.display_name||post.username}</Text>{post.author_verified_at&&<VerifiedBadge size={14}/>}</View><Text style={s.date}>{new Date(post.created_at).toLocaleString()}</Text></View><Pressable onPress={()=>toggleComments(post)}><Text style={s.comments}>댓글 {post.comment_count||0} · {expandedPost===post.id?"닫기":"보기"}</Text></Pressable></View>
         <Text style={s.postBody}>{post.body}</Text>
         <View style={s.actions}>{post.author_id===userId? <Pressable onPress={()=>remove(post)}><Text style={s.action}>내 게시물 삭제</Text></Pressable>:null}<Pressable onPress={()=>report(post)}><Text style={s.action}>신고</Text></Pressable><Pressable onPress={()=>block(post)}><Text style={s.danger}>작성자 차단</Text></Pressable></View>
         {expandedPost===post.id&&<View style={s.commentBox}>
