@@ -25,7 +25,7 @@ const makeObject = (type: SceneObject["type"], n: number): SceneObject => ({
   id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), type, name: type+" "+n,
   x:0, y:type==="Block"?1:type==="Plane"?0.02:type==="Spawn"?0.08:0.5, z:0,
   sx:type==="Block"||type==="Plane"?4:2, sy:type==="Block"?2:1, sz:type==="Block"||type==="Plane"?4:2,
-  rx:type==="Plane"?-Math.PI/2:0, ry:0, rz:0,
+  rx:0, ry:0, rz:0,
   color: palette.find(p=>p.name===type)?.color || "#8B72C8",
   roughness:0.58,metalness:0.08,opacity:1
 });
