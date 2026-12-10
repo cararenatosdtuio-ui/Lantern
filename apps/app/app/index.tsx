@@ -38,7 +38,7 @@ export default function Home() {
         <View style={s.gameInfo}><View><Text style={s.genre}>{g.genre}</Text><Text style={s.gameTitle}>{g.title}</Text></View><Text style={s.players}>● {g.players}</Text></View>
       </Pressable>)}</View>
       {visible.length === 0 && <Text style={s.muted}>No worlds match your search.</Text>}
-      <View style={s.creator}><Text style={s.eyebrow}>MADE BY YOU</Text><Text style={s.creatorTitle}>Have an idea for a world?</Text><Text style={s.sub}>LANTERN Studio is where your imagination becomes playable.</Text><Pressable style={s.primary} onPress={() => setTab("Studio")}><Text style={s.primaryText}>Explore Studio ↗</Text></Pressable></View>
+      <View style={s.creator}><Text style={s.eyebrow}>MADE BY YOU</Text><Text style={s.creatorTitle}>Have an idea for a world?</Text><Text style={s.sub}>LANTERN Studio is where your imagination becomes playable.</Text><Pressable style={s.primary} onPress={() => router.push("/studio")}><Text style={s.primaryText}>Explore Studio ↗</Text></Pressable></View>
       <Text style={s.footer}>LANTERN  ·  CREATE YOUR OWN WORLD.</Text>
     </ScrollView>
     {compact && <View style={s.bottom}>{tabs.map(t => <Pressable key={t} onPress={() => setTab(t)}><Text style={[s.bottomText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
