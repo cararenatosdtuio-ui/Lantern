@@ -5,6 +5,7 @@ const https = require("node:https");
 const path = require("node:path");
 
 const API_ORIGIN = "https://lantern-api-tir3.onrender.com";
+const LOCAL_PORT = 43127;
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -137,25 +138,23 @@ async function createWindow(port) {
 }
 
 let server;
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
-app.whenReady().then(async () => {
-  server = createLocalServer();
-  server.listen(0, "127.0.0.1", async () => {
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Could not allocate the local Studio port.");
-    }
-    try {
-      await createWindow(address.port);
-    } catch (error) {
-      console.error("LANTERN Studio failed to start:", error);
-      app.quit();
-    }
-  });
-}).catch((error) => {
-  console.error(error);
+if (!hasSingleInstanceLock) {
   app.quit();
-});
+} else {
+  app.whenReady().then(async () => {
+    server = createLocalServer();
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(LOCAL_PORT, "127.0.0.1", resolve);
+    });
+    await createWindow(LOCAL_PORT);
+  }).catch((error) => {
+    console.error("LANTERN Studio failed to start:", error);
+    app.quit();
+  });
+}
 
 app.on("before-quit", () => {
   if (server) server.close();
@@ -167,7 +166,6 @@ app.on("window-all-closed", () => {
 
 app.on("activate", () => {
   if (BrowserWindow.getAllWindows().length === 0 && server) {
-    const address = server.address();
-    if (address && typeof address !== "string") createWindow(address.port);
+    createWindow(LOCAL_PORT);
   }
 });
