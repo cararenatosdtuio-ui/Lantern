@@ -17,11 +17,12 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const { width } = useWindowDimensions();
   const compact = width < 650;
+  function openTab(t: string) { if (t === "Studio") { router.push("/studio"); return; } setTab(t); }
   const visible = games.filter(g => g.title.toLowerCase().includes(query.toLowerCase()) || g.genre.toLowerCase().includes(query.toLowerCase()));
   return <SafeAreaView style={s.safe}>
     <View style={s.header}>
       <View style={s.brand}><View style={s.logo}><Text style={s.logoText}>♧</Text></View><Text style={s.brandText}>LANTERN</Text></View>
-      {!compact && <View style={s.nav}>{tabs.map(t => <Pressable key={t} onPress={() => setTab(t)}><Text style={[s.navText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
+      {!compact && <View style={s.nav}>{tabs.map(t => <Pressable key={t} onPress={() => openTab(t)}><Text style={[s.navText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
       <Pressable style={s.sign} onPress={() => router.push("/wallet")}><Text style={s.signText}>LC Wallet</Text></Pressable>
     </View>
     <ScrollView contentContainerStyle={s.content}>
