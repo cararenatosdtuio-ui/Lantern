@@ -1,31 +1,58 @@
-# LANTERN 결제 정책 — 계좌이체 전용
+# LANTERN 결제·LC 운영 정책
 
-LANTERN의 현재 결제 설계는 **대한민국 원화(KRW) 계좌이체만 허용**합니다.
+## 구현된 웹 결제 흐름
 
-- 카드, 휴대폰 결제, Google Play 결제, Apple 인앱 결제, 전자지갑은 활성화하지 않습니다.
-- 결제 주문은 생성 직후 `pending` 상태입니다.
-- 운영자가 실제 은행 입금 내역과 주문 금액을 대조한 뒤 관리자 API로 확인해야 `paid`가 됩니다.
-- 앱은 입금 확인 전 상품·유료 권한을 지급하면 안 됩니다.
-- 계좌번호는 저장소에 넣지 않고 배포 환경변수로만 설정합니다.
+웹사이트에는 Toss Payments V2 결제 위젯과 서버 승인 흐름이 연결되어 있습니다.
 
-## 필요한 환경변수
+1. 로그인한 사용자가 서버에 충전 주문을 생성합니다. 가격과 LC 지급량은 서버가 고정합니다.
+2. 서버는 주문 ID, 고객 키, 공개 클라이언트 키를 발급합니다. 비밀 키는 서버 환경에만 둡니다.
+3. 브라우저에서 토스 결제 위젯을 열고 사용자가 결제를 승인합니다.
+4. 결제 성공 URL은 `payment-result` 화면으로 돌아옵니다.
+5. 서버가 Toss Payments 승인 API에 `paymentKey`, `orderId`, 서버에 저장된 금액을 전달하고 응답의 주문 ID·금액·완료 상태를 다시 대조합니다.
+6. 승인 검증이 끝난 경우에만 하나의 DB 트랜잭션에서 지갑 잔액, 원장, 주문 상태를 갱신합니다. 중복 요청과 재시도는 같은 주문 키로 중복 적립을 막습니다.
 
-`TRANSFER_BANK_NAME`, `TRANSFER_ACCOUNT_NUMBER`, `TRANSFER_ACCOUNT_HOLDER`, `PAYMENT_ADMIN_SECRET`.
+웹사이트 충전은 기본 LC에 20% 보너스를 더합니다. 예를 들어 1,000원 주문은 120 LC, 5,000원은 600 LC, 10,000원은 1,200 LC입니다. 이 보너스는 서버가 계산합니다.
 
-## 확인 API
+## Render API 환경변수
 
-`POST /api/v1/payments/orders` (로그인 필요), `GET /api/v1/payments/orders` (로그인 필요), `POST /api/v1/admin/payments/:id/confirm` (관리자 비밀 헤더 필요).
+다음 값을 Render의 `lantern-api` 서비스 환경 변수에 입력해야 실결제 모드가 활성화됩니다.
 
-관리자 확인 API는 현재 운영자 수동 대조용 기본 기능입니다. 실제 자동 입금 대사, 세금계산·영수증, 환불·분쟁 처리, 미성년자 보호 및 전자상거래 관련 고지는 출시 전 별도 검토가 필요합니다. 은행 계좌 소유자의 승인과 적법한 사업자 결제 운영이 확인되기 전에는 실제 결제를 받지 마세요.
+- `TOSS_CLIENT_KEY`: Toss Payments에서 발급한 웹 클라이언트 키
+- `TOSS_SECRET_KEY`: 같은 상점의 서버 비밀 키. 절대 브라우저·앱·GitHub에 넣지 않습니다.
+- `SITE_ORIGIN`: `https://lantern-platform.onrender.com`
+- `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`: 기존 API 필수 환경변수
 
+토스 상점 계약과 심사, 실결제용 키 발급은 계정 소유자/사업자 측에서 완료해야 합니다. 키가 없을 때 웹 UI는 기존 계좌이체 주문으로 대체하며, 이는 자동 결제가 아닙니다.
 
-## LANTERN COIN (LC)
-- LC is a closed-loop platform credit used only for eligible LANTERN digital goods and creator support.
-- LC cannot be withdrawn, redeemed for cash, transferred to another user, or exchanged for another currency.
-- Current packages: 100 LC / 1,000 KRW, 500 LC / 5,000 KRW, 1,000 LC / 10,000 KRW. These are configurable product defaults and must be reviewed before commercial launch.
-- Top-up orders begin as pending. An operator must verify the actual bank deposit; the confirmation endpoint then credits the user's LC balance and writes an immutable ledger entry in one database transaction.
-- Purchases debit LC on the server with row locking and an idempotency key. Client-side balance changes are never trusted.
-- This is not automatic bank-payment detection or recurring automatic billing. Those require a contracted payment/banking provider, verified webhook signature handling, reconciliation, refunds and dispute workflows.
-- Developer proceeds, if later enabled, remain platform-only LC balances; no cash-out route is provided.
-- Apply `apps/api/migrations/002_lantern_coin.sql` to existing databases. New local databases created from scratch run the migration scripts in order.
-- Do not enable real-money sales until business/guardian authorization where applicable, payment-provider approval, consumer disclosures, tax/refund handling, and legal review are complete.
+새 마이그레이션 `007_toss_payments.sql`은 API 시작 시 자동 실행되어 결제 공급자, 승인 키, 영수증 URL, 고객 키와 결제 감사 이벤트를 기존 데이터 보존 방식으로 추가합니다.
+
+## 모바일 앱 결제
+
+Android 앱의 디지털 코인 충전은 Google Play Billing, iPhone 앱은 Apple In-App Purchase / StoreKit으로 별도 구현·검증해야 합니다. 현재 앱 화면은 웹 결제나 계좌이체를 앱 안에서 대체 결제로 보여주지 않도록 잠겨 있습니다. 스토어 개발자 계정, 상품 등록, 서명 키, 영수증 검증 서버 및 스토어 심사 전에는 앱 내 LC 판매를 활성화하지 않습니다.
+
+Google Play와 Apple은 스토어 배포 앱에서 디지털 콘텐츠·가상 화폐 판매에 자체 결제 정책을 적용합니다. 대한민국 대체 결제 프로그램은 별도 자격·등록 조건을 확인해야 하며 자동으로 허용되는 것은 아닙니다.
+
+## 운영자 기능
+
+- `/api/v1/admin/wallet/topups`: 대기 중 계좌이체 주문 목록
+- `/api/v1/admin/wallet/topups/:id/confirm`: 실제 은행 입금 확인 후 계좌이체 주문만 LC 적립
+- `/api/v1/admin/reports`, `/api/v1/admin/reports/:id`: 콘텐츠 신고 검토
+- `/api/v1/admin/content/:type/:id`: 콘텐츠 숨김·복원 등 운영 조치
+
+운영자 API는 브라우저에 저장하는 별도 비밀키가 아니라 로그인 JWT의 DB 권한을 확인합니다. `users.role`이 `developer` 또는 `admin`인 계정만 접근할 수 있습니다.
+
+## LC·환불·크리에이터 정산
+
+- LC는 LANTERN 서비스 안에서만 사용하는 폐쇄형 디지털 크레딧입니다.
+- 현금 전환, 출금, 사용자 간 송금은 제공하지 않습니다.
+- LC 거래는 서버 측 원장에 기록하며 클라이언트 잔액은 신뢰하지 않습니다.
+- 환불·차지백·부정 결제 회수, 영수증·세금 처리, 분쟁·미성년자 보호를 운영 정책과 결제 공급자 계약에 맞게 출시 전에 완성해야 합니다.
+- 크리에이터 월별 은행 정산은 LC 출금과 별개의 KRW 수익 배분 기능입니다. 지급대행 계약, 판매자 본인확인·KYC, 세무 처리와 정산 규칙을 먼저 갖춘 뒤 별도 구현해야 하며 현재 자동 송금은 제공하지 않습니다.
+
+## 실결제 출시 전 필수 점검
+
+1. Toss Payments 사업자/상점 계약, 키 발급, 테스트·실결제 검증
+2. Google Play Billing 및 Apple IAP 상품·서버 검증 구현과 스토어 심사
+3. 취소·환불·차지백·분쟁·세무·소비자 고지 절차
+4. 개발자 정산을 열 경우 정산대행 계약과 판매자 KYC
+5. 보안·부하·회계 대사 테스트
