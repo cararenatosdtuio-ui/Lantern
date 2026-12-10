@@ -125,7 +125,7 @@ export default function WalletScreen() {
       {!token ? <View style={s.panel}>
         <Text style={s.panelTitle}>로그인</Text>
         <Text style={s.hint}>계정에 로그인하면 지갑 잔액과 충전 내역을 확인할 수 있어요.</Text>
-        <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="이메일 또는 사용자 이름" placeholderTextColor="#777386" keyboardType="default" style={s.input}/>
+        <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="default" placeholder="이메일 또는 사용자 이름" placeholderTextColor="#777386" style={s.input}/>
         <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="비밀번호" placeholderTextColor="#777386" style={s.input}/>
         <Pressable style={s.primary} onPress={login} disabled={busy}><Text style={s.primaryText}>{busy ? "로그인 중..." : "로그인"}</Text></Pressable>
       </View> : <>
