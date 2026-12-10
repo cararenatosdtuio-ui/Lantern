@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 
-const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
 export default function AuthScreen() {
   const router = useRouter();
   const [mode,setMode] = useState<"login"|"register">("login");
