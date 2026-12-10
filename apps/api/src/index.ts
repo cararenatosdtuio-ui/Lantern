@@ -49,11 +49,17 @@ const sceneSchema = z.object({ objects: z.array(z.object({
 const orderSchema = z.object({ amount: z.number().int().min(1000).max(1000000), productName: z.string().trim().min(1).max(80) });
 
 type UserClaims = { sub: string };
-function auth(req: express.Request, res: express.Response, next: express.NextFunction) {
+async function auth(req: express.Request, res: express.Response, next: express.NextFunction) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");
   if (!token || !JWT_SECRET) return res.status(401).json({ error: "UNAUTHORIZED" });
   try {
-    (req as any).user = jwt.verify(token, JWT_SECRET, { issuer: "lantern-api", audience: "lantern-client" }) as UserClaims;
+    const claims = jwt.verify(token, JWT_SECRET, { issuer: "lantern-api", audience: "lantern-client" }) as UserClaims;
+    if (pool) {
+      const state = await pool.query("SELECT banned_at,deleted_at FROM users WHERE id=$1", [claims.sub]);
+      if (!state.rowCount || state.rows[0].deleted_at) return res.status(401).json({ error: "ACCOUNT_UNAVAILABLE" });
+      if (state.rows[0].banned_at) return res.status(403).json({ error: "ACCOUNT_BANNED" });
+    }
+    (req as any).user = claims;
     return next();
   } catch { return res.status(401).json({ error: "INVALID_TOKEN" }); }
 }
@@ -87,7 +93,7 @@ app.get("/api/v1/platform", (_req, res) => res.json({
   tagline: "CREATE YOUR OWN WORLD.",
   status: "prototype",
   clients: ["web","windows","android","ios"],
-  features: ["studio","worlds","community","friends","avatar","market","wallet","versioning"],
+  features: ["studio","worlds","community","friends","avatar","market","wallet","versioning","groups","verified-badges","moderation"],
   payments: {
     website: {
       tossPayments: Boolean(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY),
@@ -136,7 +142,8 @@ app.post("/api/v1/auth/register", async (req, res) => {
   if (!JWT_SECRET) return res.status(503).json({ error: "AUTH_NOT_CONFIGURED" });
   try {
     const hash = await bcrypt.hash(parsed.data.password, 12);
-    const result = await pool.query("INSERT INTO users(username,email,password_hash) VALUES($1,$2,$3) RETURNING id,username,email,created_at", [parsed.data.username, parsed.data.email.toLowerCase(), hash]);
+    const isSecondDeveloper = parsed.data.username.toLowerCase() === "lantern1217" && parsed.data.email.toLowerCase() === "danceclass1217@gmail.com";
+    const result = await pool.query("INSERT INTO users(username,email,password_hash,role) VALUES($1,$2,$3,$4) RETURNING id,username,email,created_at,role", [parsed.data.username, parsed.data.email.toLowerCase(), hash, isSecondDeveloper ? "developer" : "user"]);
     return res.status(201).json({ user: result.rows[0], token: tokenFor(result.rows[0].id) });
   } catch (e: any) {
     if (e.code === "23505") return res.status(409).json({ error: "ACCOUNT_ALREADY_EXISTS" });
@@ -228,7 +235,11 @@ app.post("/api/v1/auth/login", async (req, res) => {
   const result = await pool.query("SELECT id,username,email,password_hash FROM users WHERE lower(email)=$1 OR lower(username)=$1", [loginId]);
   const user = result.rows[0];
   if (!user || !(await bcrypt.compare(parsed.data.password, user.password_hash))) return res.status(401).json({ error: "INVALID_CREDENTIALS" });
-  return res.json({ user: { id: user.id, username: user.username, email: user.email }, token: tokenFor(user.id) });
+  if (user.username.toLowerCase() === "lantern1217" && user.email.toLowerCase() === "danceclass1217@gmail.com") await pool.query("UPDATE users SET role='developer' WHERE id=$1 AND role<>'developer'", [user.id]);
+  const state = await pool.query("SELECT banned_at,deleted_at,role FROM users WHERE id=$1", [user.id]);
+  if (state.rows[0]?.deleted_at) return res.status(401).json({ error: "ACCOUNT_UNAVAILABLE" });
+  if (state.rows[0]?.banned_at) return res.status(403).json({ error: "ACCOUNT_BANNED" });
+  return res.json({ user: { id: user.id, username: user.username, email: user.email, role: state.rows[0]?.role }, token: tokenFor(user.id) });
 });
 app.patch("/api/v1/me/password", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
@@ -243,12 +254,12 @@ app.patch("/api/v1/me/password", auth, async (req, res) => {
 });
 app.get("/api/v1/me", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
-  const r = await pool.query("SELECT id,username,email,bio,role,created_at FROM users WHERE id=$1", [(req as any).user.sub]);
+  const r = await pool.query("SELECT id,username,email,display_name,bio,role,created_at,verified_at FROM users WHERE id=$1 AND deleted_at IS NULL", [(req as any).user.sub]);
   return r.rowCount ? res.json({ user: r.rows[0] }) : res.status(404).json({ error: "USER_NOT_FOUND" });
 });
 app.patch("/api/v1/me", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
-  const schema = z.object({ bio: z.string().max(300).optional(), displayName: z.string().trim().min(1).max(32).optional() });
+  const schema = z.object({ bio: z.string().max(300).refine(value => !/(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|kr|io)(\/|\b))/i.test(value), "PROFILE_LINKS_NOT_ALLOWED").optional(), displayName: z.string().trim().min(1).max(32).optional() });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "INVALID_INPUT" });
   const r = await pool.query("UPDATE users SET bio=COALESCE($2,bio),display_name=COALESCE($3,display_name) WHERE id=$1 RETURNING id,username,email,bio,display_name", [(req as any).user.sub, parsed.data.bio ?? null, parsed.data.displayName ?? null]);
