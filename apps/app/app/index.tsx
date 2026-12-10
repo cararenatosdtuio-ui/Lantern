@@ -147,6 +147,7 @@ export default function Home(){
         <View style={s.sideDivider}/>
         <Text style={s.sideHeading}>내 콘텐츠</Text>
         <Pressable style={s.sideItem} onPress={()=>go("/avatar")}><Ionicons name="person-circle-outline" size={19} color="#686471"/><Text style={s.sideText}>아바타</Text></Pressable>
+        <Pressable style={s.sideItem} onPress={()=>go("/codes")}><Ionicons name="gift-outline" size={19} color="#686471"/><Text style={s.sideText}>보상 코드</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/market")}><Ionicons name="shirt-outline" size={19} color="#686471"/><Text style={s.sideText}>마켓 / 보관함</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/account")}><Ionicons name="person-outline" size={19} color="#686471"/><Text style={s.sideText}>프로필</Text></Pressable>
         <View style={s.sideDivider}/>
@@ -163,7 +164,7 @@ export default function Home(){
         {compact&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.mobileNav}>
           {[
             ["홈","home","/"],["친구","people-outline","/friends"],["그룹","people-circle-outline","/groups"],
-            ["아바타","person-circle-outline","/avatar"],["마켓","shirt-outline","/market"],["Studio","cube-outline","/studio"]
+            ["아바타","person-circle-outline","/avatar"],["코드","gift-outline","/codes"],["마켓","shirt-outline","/market"],["Studio","cube-outline","/studio"]
           ].map(([label,icon,path])=><Pressable key={path} style={s.mobileNavItem} onPress={()=>go(path)}><Ionicons name={icon as never} size={17} color="#C7BDD2"/><Text style={s.mobileNavText}>{label}</Text></Pressable>)}
         </ScrollView>}
 
