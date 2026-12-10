@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -20,11 +21,12 @@ export default function StudioScreen() {
   const [objects,setObjects]=useState<SceneObject[]>([]); const [selected,setSelected]=useState<string|null>(null); const [revisions,setRevisions]=useState<Revision[]>([]);
   const [title,setTitle]=useState("나의 첫 번째 월드"); const [description,setDescription]=useState("LANTERN Studio에서 만든 나만의 세계");
   const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [saved,setSaved]=useState(false);
+  useEffect(()=>{let active=true;AsyncStorage.getItem("lantern.auth.token").then(async savedToken=>{if(!active||!savedToken)return;setToken(savedToken);const r=await fetch(API+"/api/v1/worlds/mine",{headers:{Authorization:"Bearer "+savedToken}});const d=await r.json();if(!r.ok)throw new Error(d.message||d.error||"프로젝트를 불러오지 못했어요.");if(active)setProjects(d.items||[]);}).catch(e=>{if(active)setError(e.message||"계정 정보를 불러오지 못했어요.");});return()=>{active=false;};},[]);
   const request=useCallback(async(path:string,method="GET",body?:unknown)=>{
     const r=await fetch(API+path,{method,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
     const data=await r.json(); if(!r.ok) throw new Error(data.message||data.error||"요청에 실패했어요."); return data;
   },[token]);
-  async function signIn(){setBusy(true);setError("");try{const d=await request("/api/v1/auth/login","POST",{email,password});setToken(d.token);const r=await fetch(API+"/api/v1/worlds/mine",{headers:{Authorization:"Bearer "+d.token}});const p=await r.json();if(!r.ok)throw new Error(p.error||"프로젝트를 불러오지 못했어요.");setProjects(p.items||[]);}catch(e:any){setError(e.message||"로그인에 실패했어요.");}finally{setBusy(false);}}
+  async function signIn(){setBusy(true);setError("");try{const d=await request("/api/v1/auth/login","POST",{email,password});setToken(d.token);await AsyncStorage.setItem("lantern.auth.token",d.token);if(d.user)await AsyncStorage.setItem("lantern.auth.user",JSON.stringify(d.user));const r=await fetch(API+"/api/v1/worlds/mine",{headers:{Authorization:"Bearer "+d.token}});const p=await r.json();if(!r.ok)throw new Error(p.error||"프로젝트를 불러오지 못했어요.");setProjects(p.items||[]);}catch(e:any){setError(e.message||"로그인에 실패했어요.");}finally{setBusy(false);}}
   async function reloadProjects(t=token){const r=await fetch(API+"/api/v1/worlds/mine",{headers:{Authorization:"Bearer "+t}});const d=await r.json();if(!r.ok)throw new Error(d.error||"목록을 불러오지 못했어요.");setProjects(d.items||[]);}
   async function createProject(){setBusy(true);setError("");try{const d=await request("/api/v1/worlds","POST",{title,description,genre:"ADVENTURE",visibility:"private"});const w=d.world as World;setProjects(p=>[w,...p]);setWorld(w);setObjects([]);setSaved(false);}catch(e:any){setError(e.message||"프로젝트를 만들지 못했어요.");}finally{setBusy(false);}}
   async function openProject(w:World){setBusy(true);setError("");try{const d=await request("/api/v1/worlds/"+w.id+"/build");setWorld(w);setTitle(w.title);setDescription(w.description||"");setObjects(d.scene?.objects||[]);setSelected(null);const history=await request("/api/v1/worlds/"+w.id+"/revisions");setRevisions(history.items||[]);setSaved(true);}catch(e:any){setError(e.message||"프로젝트를 열지 못했어요.");}finally{setBusy(false);}}
