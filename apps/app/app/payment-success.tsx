@@ -15,7 +15,7 @@ export default function PaymentSuccess() {
       try {
         const token = await AsyncStorage.getItem("lantern.auth.token");
         if (!token) throw new Error("로그인 정보가 없습니다. 다시 로그인한 뒤 주문 내역을 확인해 주세요.");
-        if (!params.paymentKey || !params.orderId || !params.amount || !/^\\d+$/.test(params.amount)) throw new Error("결제 승인 정보가 올바르지 않습니다.");
+        if (!params.paymentKey || !params.orderId || !params.amount || !/^[0-9]+$/.test(params.amount)) throw new Error("결제 승인 정보가 올바르지 않습니다.");
         const response = await fetch(API + "/api/v1/wallet/toss-confirm", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
