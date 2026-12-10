@@ -1,0 +1,117 @@
+name: LANTERN Studio native builds
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/studio/**"
+      - "apps/app/app/studio.tsx"
+      - "apps/app/components/StudioViewport.tsx"
+      - ".github/workflows/lantern-studio-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate app launcher icons
+        run: npm run assets:icons --workspace @lantern/studio
+      - name: Generate Android project
+        run: npm run prebuild:android --workspace @lantern/studio
+      - name: Build installable debug APK
+        working-directory: apps/studio/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LANTERN-Studio-Android
+          path: apps/studio/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Build Windows installer
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate app launcher icons
+        run: npm run assets:icons --workspace @lantern/studio
+      - name: Export Studio files for the desktop package
+        run: npm run export:web --workspace @lantern/studio
+        env:
+          EXPO_PUBLIC_API_URL: /_proxy
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix apps/studio/desktop --no-audit --no-fund
+      - name: Generate Windows application icon
+        run: npm run make:icon --prefix apps/studio/desktop
+      - name: Build Windows installer
+        run: npm run dist:win --prefix apps/studio/desktop
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: LANTERN-Studio-Windows
+          path: apps/studio/desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish beta downloads
+    needs:
+      - android
+      - windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: LANTERN-Studio-Windows
+          path: release/windows
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: LANTERN-Studio-Android
+          path: release/android
+      - name: Publish versioned beta release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: studio-beta-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: LANTERN Studio Beta #${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: |
+            release/windows/*.exe
+            release/android/*.apk
