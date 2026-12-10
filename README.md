@@ -13,7 +13,7 @@ LANTERN is an independent game discovery, creation, and community platform targe
 - Friends and world message history.
 - World drafts, editing metadata, and publishing state.
 - Avatar, inventory, marketplace, creator tools and game runtime are in the roadmap.
-- **Payments: Korean won bank transfer only.** No card, carrier billing, Google Play, Apple IAP, or wallet checkout is enabled.
+- **Payments: Korean won bank transfer only.** LANTERN COIN (LC) wallet and ledger APIs are implemented; automatic bank-deposit reconciliation and PG checkout are not enabled.
 
 ## Technology
 
@@ -55,6 +55,10 @@ Android development requires Android Studio/Android SDK. Native iOS builds requi
 - `GET/POST /api/v1/worlds`, edit and publish endpoints
 - `GET/POST /api/v1/worlds/:id/messages`
 - `POST/GET /api/v1/payments/orders` (bank transfer only)
+- `GET /api/v1/wallet`, `GET /api/v1/wallet/transactions`
+- `POST/GET /api/v1/wallet/topups` (bank-transfer top-up orders)
+- `POST /api/v1/wallet/spend` (server-side atomic LC debit)
+- `POST /api/v1/admin/wallet/topups/:id/confirm` (manual deposit verification, automatic LC credit)
 
 See [docs/PAYMENTS.md](docs/PAYMENTS.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
