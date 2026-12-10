@@ -5,7 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 export type RuntimeObject = {
   id: string; type: "Block" | "Spawn" | "Light"; name: string;
-  x: number; y: number; z: number; sx: number; sy: number; sz: number; color: string;
+  x: number; y: number; z: number; sx: number; sy: number; sz: number; rx?:number; ry?:number; rz?:number; color: string;
 };
 type Props = { objects: RuntimeObject[] };
 
@@ -100,6 +100,7 @@ export default function WorldRuntime({ objects }: Props) {
         });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(item.x, item.y + (isSpawn ? 0.1 : 0), item.z);
+        mesh.rotation.set(item.rx ?? 0, item.ry ?? 0, item.rz ?? 0);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.userData.objectId = item.id;
