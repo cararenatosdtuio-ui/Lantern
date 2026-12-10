@@ -35,7 +35,7 @@ function Artwork({world,large=false}:{world:typeof worlds[number],large?:boolean
   return <View style={[s.artwork,{backgroundColor:world.color},large&&s.artworkLarge]}>
     <View style={[s.artOrb,{backgroundColor:world.accent,opacity:.17,width:large?240:170,height:large?240:170,right:large?-20:-34,top:large?-62:-45}]}/>
     <View style={[s.artOrb,{backgroundColor:"#FFFFFF",opacity:.07,width:large?150:100,height:large?150:100,left:large?-30:-25,bottom:large?-70:-50}]}/>
-    <View style={s.artTopline}><Text style={s.artEyebrow}>LANTERN ORIGINAL</Text><Ionicons name="arrow-up-right" size={large?22:17} color="#FFFFFFA8"/></View>
+    <View style={s.artTopline}><Text style={s.artEyebrow}>LANTERN ORIGINAL</Text><Ionicons name="arrow-forward" size={large?22:17} color="#FFFFFFA8"/></View>
     <View style={s.artCenter}>
       {world.shape==="planet" && <><View style={[s.planetRing,{borderColor:world.accent}]} /><View style={[s.planetCore,{backgroundColor:world.accent}]}><Ionicons name="sparkles" size={large?42:30} color="#24163B"/></View></>}
       {world.shape==="racing" && <><View style={[s.raceLine,{backgroundColor:world.accent}]} /><Ionicons name="flash" size={large?84:60} color={world.accent}/></>}
@@ -165,6 +165,7 @@ export default function Home() {
   </SafeAreaView>;
 }
 
+const compact = false;
 const s=StyleSheet.create({
 safe:{flex:1,backgroundColor:"#0D0B12"},
 topbar:{height:68,paddingHorizontal:26,borderBottomWidth:1,borderBottomColor:"#282230",flexDirection:"row",alignItems:"center",justifyContent:"space-between",backgroundColor:"#100D16",gap:20},
