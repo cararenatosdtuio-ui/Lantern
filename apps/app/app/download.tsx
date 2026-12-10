@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -53,6 +54,10 @@ function PlatformCard({ title, subtitle, detail, status, icon, accent, action, o
 
 export default function DownloadScreen() {
   const router = useRouter();
+  useEffect(() => {
+    if (Platform.OS !== "web") router.replace("/");
+  }, [router]);
+  if (Platform.OS !== "web") return null;
   return (
     <SafeAreaView style={s.safe}>
       <ScrollView contentContainerStyle={s.content}>
