@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 export type RuntimeObject = {
@@ -9,6 +9,7 @@ type Props = { objects: RuntimeObject[] };
 
 export default function WorldRuntime({ objects }: Props) {
   const [player, setPlayer] = useState({ x: 0, z: 0 });
+  useEffect(() => { const spawn = objects.find((item) => item.type === "Spawn"); if (spawn) setPlayer({ x: spawn.x, z: spawn.z }); }, [objects]);
   const move = (dx: number, dz: number) => setPlayer((p) => ({
     x: Math.max(-30, Math.min(30, p.x + dx)),
     z: Math.max(-30, Math.min(30, p.z + dz))
