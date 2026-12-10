@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 
 export type RuntimeObject = {
   id: string; type: "Block" | "Spawn" | "Light"; name: string;
-  x: number; y: number; z: number; sx: number; sy: number; sz: number; color: string;
+  x: number; y: number; z: number; sx: number; sy: number; sz: number; rx?:number; ry?:number; rz?:number; color: string;
 };
 type Props = { objects: RuntimeObject[] };
 
