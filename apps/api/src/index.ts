@@ -1,26 +1,181 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { Pool } from "pg";
+import { z } from "zod";
 
 const app = express();
 const port = Number(process.env.API_PORT || 4000);
+const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined, max: 10 }) : null;
+const JWT_SECRET = process.env.JWT_SECRET;
+app.disable("x-powered-by");
 app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") || true }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "256kb" }));
+app.use("/api/v1/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: true, legacyHeaders: false }));
+app.use("/api/v1/payments", rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false }));
 
-const worlds = [
+const demoWorlds = [
   { id: "starfall", title: "STARFALL", genre: "ADVENTURE", description: "A journey through forgotten skies.", status: "prototype" },
   { id: "neon-rush", title: "NEON RUSH", genre: "RACING", description: "Race through a city of light.", status: "prototype" },
   { id: "tiny-kingdom", title: "TINY KINGDOM", genre: "SIMULATION", description: "Build a tiny world of your own.", status: "prototype" },
   { id: "void-arena", title: "VOID ARENA", genre: "ACTION", description: "Enter the arena and test your skills.", status: "prototype" }
 ];
+const dbRequired = (res: express.Response) => res.status(503).json({ error: "DATABASE_NOT_CONFIGURED", message: "Configure DATABASE_URL and apply the SQL migrations." });
+const registerSchema = z.object({ username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/), email: z.string().email().max(254), password: z.string().min(10).max(128) });
+const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1).max(128) });
+const worldSchema = z.object({ title: z.string().trim().min(3).max(60), description: z.string().trim().max(2000).default(""), genre: z.enum(["ADVENTURE","RACING","SIMULATION","ACTION","ROLEPLAY","PUZZLE","OTHER"]).default("OTHER"), visibility: z.enum(["public","private"]).default("private") });
+const orderSchema = z.object({ amount: z.number().int().min(1000).max(1000000), productName: z.string().trim().min(1).max(80) });
 
-app.get("/health", (_req, res) => res.json({ ok: true, service: "lantern-api", version: "0.1.0" }));
-app.get("/api/v1/platform", (_req, res) => res.json({ name: "LANTERN", tagline: "CREATE YOUR OWN WORLD.", status: "prototype", clients: ["web", "android", "ios"] }));
-app.get("/api/v1/games", (_req, res) => res.json({ items: worlds }));
-app.get("/api/v1/games/:id", (req, res) => {
-  const world = worlds.find(item => item.id === req.params.id);
-  if (!world) return res.status(404).json({ error: "WORLD_NOT_FOUND" });
-  return res.json(world);
+type UserClaims = { sub: string };
+function auth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");
+  if (!token || !JWT_SECRET) return res.status(401).json({ error: "UNAUTHORIZED" });
+  try {
+    (req as any).user = jwt.verify(token, JWT_SECRET, { issuer: "lantern-api", audience: "lantern-client" }) as UserClaims;
+    return next();
+  } catch { return res.status(401).json({ error: "INVALID_TOKEN" }); }
+}
+function admin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const secret = process.env.PAYMENT_ADMIN_SECRET;
+  if (!secret || req.headers["x-admin-secret"] !== secret) return res.status(401).json({ error: "UNAUTHORIZED" });
+  return next();
+}
+function tokenFor(id: string) {
+  if (!JWT_SECRET) throw new Error("JWT_SECRET_NOT_CONFIGURED");
+  return jwt.sign({ sub: id }, JWT_SECRET, { expiresIn: "7d", issuer: "lantern-api", audience: "lantern-client" });
+}
+
+app.get("/health", async (_req, res) => {
+  let database = "not_configured";
+  if (pool) { try { await pool.query("SELECT 1"); database = "connected"; } catch { database = "error"; } }
+  return res.json({ ok: database !== "error", service: "lantern-api", version: "0.2.0", database });
 });
-app.listen(port, "0.0.0.0", () => console.log(`LANTERN API listening on :${port}`));
+app.get("/api/v1/platform", (_req, res) => res.json({ name: "LANTERN", tagline: "CREATE YOUR OWN WORLD.", status: "prototype", clients: ["web","android","ios"], paymentMethods: ["bank_transfer"] }));
+app.get("/api/v1/games", async (req, res) => {
+  if (!pool) return res.json({ items: demoWorlds, source: "demo" });
+  const q = String(req.query.q || "").slice(0, 80);
+  const result = await pool.query("SELECT id,title,description,genre,created_at FROM worlds WHERE visibility='public' AND status='published' AND ($1='' OR title ILIKE '%'||$1||'%' OR description ILIKE '%'||$1||'%') ORDER BY created_at DESC LIMIT 60", [q]);
+  return res.json({ items: result.rows, source: "database" });
+});
+app.get("/api/v1/games/:id", async (req, res) => {
+  if (!pool) { const world = demoWorlds.find(w => w.id === req.params.id); return world ? res.json(world) : res.status(404).json({ error: "WORLD_NOT_FOUND" }); }
+  const result = await pool.query("SELECT id,title,description,genre,owner_id,created_at FROM worlds WHERE id=$1 AND (visibility='public' OR owner_id=$2)", [req.params.id, (req as any).user?.sub || null]);
+  if (!result.rowCount) return res.status(404).json({ error: "WORLD_NOT_FOUND" });
+  return res.json(result.rows[0]);
+});
+
+app.post("/api/v1/auth/register", async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_INPUT", details: parsed.error.flatten() });
+  if (!JWT_SECRET) return res.status(503).json({ error: "AUTH_NOT_CONFIGURED" });
+  try {
+    const hash = await bcrypt.hash(parsed.data.password, 12);
+    const result = await pool.query("INSERT INTO users(username,email,password_hash) VALUES($1,$2,$3) RETURNING id,username,email,created_at", [parsed.data.username, parsed.data.email.toLowerCase(), hash]);
+    return res.status(201).json({ user: result.rows[0], token: tokenFor(result.rows[0].id) });
+  } catch (e: any) {
+    if (e.code === "23505") return res.status(409).json({ error: "ACCOUNT_ALREADY_EXISTS" });
+    return res.status(500).json({ error: "REGISTRATION_FAILED" });
+  }
+});
+app.post("/api/v1/auth/login", async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_INPUT" });
+  if (!JWT_SECRET) return res.status(503).json({ error: "AUTH_NOT_CONFIGURED" });
+  const result = await pool.query("SELECT id,username,email,password_hash FROM users WHERE email=$1", [parsed.data.email.toLowerCase()]);
+  const user = result.rows[0];
+  if (!user || !(await bcrypt.compare(parsed.data.password, user.password_hash))) return res.status(401).json({ error: "INVALID_CREDENTIALS" });
+  return res.json({ user: { id: user.id, username: user.username, email: user.email }, token: tokenFor(user.id) });
+});
+app.get("/api/v1/me", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const r = await pool.query("SELECT id,username,email,bio,created_at FROM users WHERE id=$1", [(req as any).user.sub]);
+  return r.rowCount ? res.json({ user: r.rows[0] }) : res.status(404).json({ error: "USER_NOT_FOUND" });
+});
+app.patch("/api/v1/me", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const schema = z.object({ bio: z.string().max(300).optional(), displayName: z.string().trim().min(1).max(32).optional() });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_INPUT" });
+  const r = await pool.query("UPDATE users SET bio=COALESCE($2,bio),display_name=COALESCE($3,display_name) WHERE id=$1 RETURNING id,username,email,bio,display_name", [(req as any).user.sub, parsed.data.bio ?? null, parsed.data.displayName ?? null]);
+  return res.json({ user: r.rows[0] });
+});
+app.post("/api/v1/friends/:userId", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  if (req.params.userId === (req as any).user.sub) return res.status(400).json({ error: "CANNOT_FRIEND_SELF" });
+  const r = await pool.query("INSERT INTO friend_requests(sender_id,receiver_id) VALUES($1,$2) ON CONFLICT(sender_id,receiver_id) DO NOTHING RETURNING id,status", [(req as any).user.sub, req.params.userId]);
+  return res.status(201).json({ request: r.rows[0] || { status: "already_requested" } });
+});
+app.get("/api/v1/friends", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const r = await pool.query("SELECT fr.id,fr.status,u.id AS user_id,u.username,u.display_name FROM friend_requests fr JOIN users u ON u.id=CASE WHEN fr.sender_id=$1 THEN fr.receiver_id ELSE fr.sender_id END WHERE (fr.sender_id=$1 OR fr.receiver_id=$1) AND fr.status IN ('pending','accepted') ORDER BY fr.created_at DESC", [(req as any).user.sub]);
+  return res.json({ items: r.rows });
+});
+app.post("/api/v1/friends/requests/:id/accept", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const r = await pool.query("UPDATE friend_requests SET status='accepted',updated_at=NOW() WHERE id=$1 AND receiver_id=$2 AND status='pending' RETURNING id,status", [req.params.id,(req as any).user.sub]);
+  return r.rowCount ? res.json({ request: r.rows[0] }) : res.status(404).json({ error: "REQUEST_NOT_FOUND" });
+});
+app.get("/api/v1/worlds/mine", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const r = await pool.query("SELECT id,title,description,genre,visibility,status,created_at FROM worlds WHERE owner_id=$1 ORDER BY created_at DESC", [(req as any).user.sub]);
+  return res.json({ items: r.rows });
+});
+app.post("/api/v1/worlds", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const parsed = worldSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_WORLD", details: parsed.error.flatten() });
+  const r = await pool.query("INSERT INTO worlds(owner_id,title,description,genre,visibility,status) VALUES($1,$2,$3,$4,$5,'draft') RETURNING *", [(req as any).user.sub,parsed.data.title,parsed.data.description,parsed.data.genre,parsed.data.visibility]);
+  return res.status(201).json({ world: r.rows[0] });
+});
+app.patch("/api/v1/worlds/:id", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const parsed = worldSchema.partial().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_WORLD" });
+  const d=parsed.data;
+  const r = await pool.query("UPDATE worlds SET title=COALESCE($3,title),description=COALESCE($4,description),genre=COALESCE($5,genre),visibility=COALESCE($6,visibility),updated_at=NOW() WHERE id=$1 AND owner_id=$2 RETURNING *", [req.params.id,(req as any).user.sub,d.title??null,d.description??null,d.genre??null,d.visibility??null]);
+  return r.rowCount ? res.json({ world:r.rows[0] }) : res.status(404).json({ error:"WORLD_NOT_FOUND" });
+});
+app.post("/api/v1/worlds/:id/publish", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const r=await pool.query("UPDATE worlds SET status='published',published_at=NOW(),updated_at=NOW() WHERE id=$1 AND owner_id=$2 RETURNING id,status,published_at",[req.params.id,(req as any).user.sub]);
+  return r.rowCount ? res.json({world:r.rows[0]}) : res.status(404).json({error:"WORLD_NOT_FOUND"});
+});
+app.get("/api/v1/worlds/:id/messages", auth, async (req,res) => {
+  if (!pool) return dbRequired(res);
+  const r=await pool.query("SELECT m.id,m.body,m.created_at,u.username FROM world_messages m JOIN users u ON u.id=m.user_id WHERE m.world_id=$1 ORDER BY m.created_at DESC LIMIT 100",[req.params.id]);
+  return res.json({items:r.rows.reverse()});
+});
+app.post("/api/v1/worlds/:id/messages", auth, async (req,res) => {
+  if (!pool) return dbRequired(res);
+  const body=z.string().trim().min(1).max(1000).safeParse(req.body?.body);
+  if (!body.success) return res.status(400).json({error:"INVALID_MESSAGE"});
+  const r=await pool.query("INSERT INTO world_messages(world_id,user_id,body) SELECT id,$2,$3 FROM worlds WHERE id=$1 AND (visibility='public' OR owner_id=$2) RETURNING id,body,created_at",[req.params.id,(req as any).user.sub,body.data]);
+  return r.rowCount ? res.status(201).json({message:r.rows[0]}) : res.status(404).json({error:"WORLD_NOT_FOUND"});
+});
+
+// KRW bank transfer is the sole enabled checkout method. Orders are pending until verified.
+app.post("/api/v1/payments/orders", auth, async (req,res) => {
+  if (!pool) return dbRequired(res);
+  const parsed=orderSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({error:"INVALID_ORDER"});
+  const r=await pool.query("INSERT INTO payment_orders(user_id,product_name,amount,currency,payment_method,status) VALUES($1,$2,$3,'KRW','bank_transfer','pending') RETURNING id,product_name,amount,currency,status,created_at",[(req as any).user.sub,parsed.data.productName,parsed.data.amount]);
+  return res.status(201).json({order:r.rows[0],payment:{method:"bank_transfer",bankName:process.env.TRANSFER_BANK_NAME||null,accountNumber:process.env.TRANSFER_ACCOUNT_NUMBER||null,accountHolder:process.env.TRANSFER_ACCOUNT_HOLDER||null,notice:"입금자명과 금액을 주문 정보와 일치시켜 주세요. 입금 확인 후 이용이 활성화됩니다."}});
+});
+app.get("/api/v1/payments/orders", auth, async (req,res) => {
+  if (!pool) return dbRequired(res);
+  const r=await pool.query("SELECT id,product_name,amount,currency,status,created_at,paid_at FROM payment_orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[(req as any).user.sub]);
+  return res.json({items:r.rows});
+});
+app.post("/api/v1/admin/payments/:id/confirm", admin, async (req,res) => {
+  if (!pool) return dbRequired(res);
+  const r=await pool.query("UPDATE payment_orders SET status='paid',paid_at=NOW() WHERE id=$1 AND status='pending' RETURNING id,status,paid_at",[req.params.id]);
+  return r.rowCount ? res.json({order:r.rows[0]}) : res.status(404).json({error:"PENDING_ORDER_NOT_FOUND"});
+});
+app.use((_req,res)=>res.status(404).json({error:"NOT_FOUND"}));
+app.listen(port,"0.0.0.0",()=>console.log(`LANTERN API listening on :${port}`));
