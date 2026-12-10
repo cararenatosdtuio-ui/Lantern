@@ -7,6 +7,7 @@
     "orientation": "default",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.lantern.studio",
@@ -16,6 +17,7 @@
       "package": "com.lantern.studio",
       "versionCode": 1,
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundColor": "#090810"
       }
     },
