@@ -44,7 +44,7 @@ function PlatformCard({ title, subtitle, detail, status, icon, accent, action, o
         <Pressable style={s.downloadButton} onPress={onPress}>
           <Ionicons name="download-outline" size={17} color="#21152E" />
           <Text style={s.downloadButtonText}>{action}</Text>
-          <Ionicons name="arrow-up-right" size={15} color="#21152E" />
+          <Ionicons name="open-outline" size={15} color="#21152E" />
         </Pressable>
       </View>
     </View>
@@ -113,7 +113,7 @@ export default function DownloadScreen() {
           </View>
           <Pressable style={s.webButton} onPress={() => Linking.openURL(HOME)}>
             <Text style={s.webButtonText}>웹사이트 열기</Text>
-            <Ionicons name="arrow-up-right" size={15} color="#EADFFF" />
+            <Ionicons name="open-outline" size={15} color="#EADFFF" />
           </Pressable>
         </View>
 
