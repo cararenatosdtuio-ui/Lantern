@@ -113,7 +113,7 @@ app.get("/api/v1/games", async (req, res) => {
   if (genre && !allowedGenres.includes(genre)) return res.status(400).json({ error: "INVALID_GENRE" });
   const result = await pool.query(
     `SELECT w.id,w.title,w.description,w.genre,w.created_at,w.verified_at,
-       u.username AS creator,u.verified_at AS creator_verified_at,
+       u.username AS creator,u.verified_at AS creator_verified_at,u.role AS creator_role,
        g.name AS group_name,g.verified_at AS group_verified_at
      FROM worlds w JOIN users u ON u.id=w.owner_id
      LEFT JOIN lantern_groups g ON g.id=w.group_id
@@ -274,7 +274,7 @@ app.get("/api/v1/users/search", auth, async (req, res) => {
   const q = String(req.query.q || "").trim().slice(0, 24);
   if (q.length < 2) return res.status(400).json({ error: "SEARCH_TOO_SHORT" });
   const r = await pool.query(
-    `SELECT u.id,u.username,u.display_name,u.verified_at
+    `SELECT u.id,u.username,u.display_name,u.verified_at,u.role
      FROM users u
      WHERE u.id<>$1 AND u.username ILIKE '%'||$2||'%'
        AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
@@ -304,7 +304,7 @@ app.get("/api/v1/friends", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
   const r = await pool.query(
     `SELECT fr.id,fr.sender_id,fr.receiver_id,fr.status,fr.created_at,
-      u.id AS user_id,u.username,u.display_name,u.verified_at
+      u.id AS user_id,u.username,u.display_name,u.verified_at,u.role
      FROM friend_requests fr
      JOIN users u ON u.id=CASE WHEN fr.sender_id=$1 THEN fr.receiver_id ELSE fr.sender_id END
      WHERE (fr.sender_id=$1 OR fr.receiver_id=$1) AND fr.status IN ('pending','accepted')
