@@ -30,7 +30,7 @@ const demoWorlds = [
 ];
 const dbRequired = (res: express.Response) => res.status(503).json({ error: "DATABASE_NOT_CONFIGURED", message: "Configure DATABASE_URL and apply the SQL migrations." });
 const registerSchema = z.object({ username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/), email: z.string().email().max(254), password: z.string().min(10).max(128) });
-const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1).max(128) });
+const loginSchema = z.object({ email: z.string().trim().min(1).max(254), password: z.string().min(1).max(128) });
 const passwordChangeSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(10).max(128) });
 const worldSchema = z.object({ title: z.string().trim().min(3).max(60), description: z.string().trim().max(2000).default(""), genre: z.enum(["ADVENTURE","RACING","SIMULATION","ACTION","ROLEPLAY","PUZZLE","OTHER"]).default("OTHER"), visibility: z.enum(["public","private"]).default("private") });
 
@@ -101,7 +101,8 @@ app.post("/api/v1/auth/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "INVALID_INPUT" });
   if (!JWT_SECRET) return res.status(503).json({ error: "AUTH_NOT_CONFIGURED" });
-  const result = await pool.query("SELECT id,username,email,password_hash FROM users WHERE email=$1", [parsed.data.email.toLowerCase()]);
+  const loginId = parsed.data.email.trim().toLowerCase();
+  const result = await pool.query("SELECT id,username,email,password_hash FROM users WHERE lower(email)=$1 OR lower(username)=$1", [loginId]);
   const user = result.rows[0];
   if (!user || !(await bcrypt.compare(parsed.data.password, user.password_hash))) return res.status(401).json({ error: "INVALID_CREDENTIALS" });
   return res.json({ user: { id: user.id, username: user.username, email: user.email }, token: tokenFor(user.id) });
