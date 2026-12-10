@@ -76,3 +76,10 @@ All changes are committed as new Git commits on the existing `main` branch. Earl
 ## Important production gates
 
 The current code is not a complete production release. A real 3D engine/runtime, multiplayer orchestration, full Studio editor, avatars, inventory, asset marketplace, moderation/admin tools, live messaging, payment reconciliation, privacy/security reviews, app signing and store approvals remain to be implemented and tested. Never treat demo worlds or pending bank transfers as production features.
+
+## Client builds
+
+- Web: deployed from `apps/app` to Render static hosting.
+- Windows: Electron desktop wrapper. Run the `LANTERN Windows desktop build` GitHub Action, or push a `desktop-v0.2.0` tag to build and publish a Windows installer.
+- Android/iOS: Expo EAS profiles are defined in `apps/app/eas.json`. Native signed builds and store releases require an EAS project, signing credentials, and store developer accounts.
+- The Windows wrapper currently loads the hosted web client; it is not yet a standalone native 3D game runtime.
