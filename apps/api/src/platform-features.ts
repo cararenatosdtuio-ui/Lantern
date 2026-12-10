@@ -203,20 +203,33 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
         const prior = await client.query("SELECT item_id FROM user_inventory WHERE user_id=$1 AND item_id=$2", [uid(req), item.id]);
         if (prior.rowCount) throw new Error("ALREADY_OWNED");
         const price = Number(item.price_lc);
-        await client.query("INSERT INTO wallet_accounts(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING", [uid(req)]);
-        const wallet = await client.query("SELECT balance FROM wallet_accounts WHERE user_id=$1 FOR UPDATE", [uid(req)]);
-        const balance = Number(wallet.rows[0].balance);
-        if (balance < price) throw new Error("INSUFFICIENT_LC");
-        const next = balance - price;
-        await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1", [uid(req), next]);
+        await client.query(
+          "INSERT INTO wallet_accounts(user_id,balance) VALUES($1,0),($2,0) ON CONFLICT(user_id) DO NOTHING",
+          [uid(req), item.creator_id]
+        );
+        const wallets = await client.query(
+          "SELECT user_id,balance FROM wallet_accounts WHERE user_id=ANY($1::uuid[]) ORDER BY user_id FOR UPDATE",
+          [[uid(req), item.creator_id]]
+        );
+        const buyerBalance = Number(wallets.rows.find((w: any) => w.user_id === uid(req))?.balance ?? 0);
+        const creatorBalance = Number(wallets.rows.find((w: any) => w.user_id === item.creator_id)?.balance ?? 0);
+        if (buyerBalance < price) throw new Error("INSUFFICIENT_LC");
+        const nextBuyer = buyerBalance - price;
+        const nextCreator = creatorBalance + price;
+        await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1", [uid(req), nextBuyer]);
         await client.query("INSERT INTO user_inventory(user_id,item_id,purchase_price_lc) VALUES($1,$2,$3)", [uid(req), item.id, price]);
         if (price > 0) {
+          await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1", [item.creator_id, nextCreator]);
           await client.query(
             "INSERT INTO wallet_ledger(user_id,kind,amount,balance_after,reference_type,reference_id,description,idempotency_key) VALUES($1,'purchase',$2,$3,'catalog_item',$4,$5,$6)",
-            [uid(req), -price, next, item.id, item.title, "market:"+uid(req)+":"+item.id]
+            [uid(req), -price, nextBuyer, item.id, item.title, "market:"+uid(req)+":"+item.id]
+          );
+          await client.query(
+            "INSERT INTO wallet_ledger(user_id,kind,amount,balance_after,reference_type,reference_id,description,idempotency_key) VALUES($1,'adjustment',$2,$3,'creator_sale',$4,$5,$6)",
+            [item.creator_id, price, nextCreator, item.id, "크리에이터 판매 수익: "+item.title, "sale:"+uid(req)+":"+item.id]
           );
         }
-        return { itemId: item.id, balance: next };
+        return { itemId: item.id, balance: nextBuyer, creatorEarningsLc: price };
       });
       return res.status(201).json({ purchased: true, ...result });
     } catch (error: any) {
