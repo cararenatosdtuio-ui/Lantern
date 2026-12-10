@@ -27,12 +27,12 @@ const starterScene=():SceneObject[]=>[
 ];
 function makeObject(type:PrimitiveType,n:number):SceneObject{
  const tool=insertTools.find(item=>item.name===type);
+ const size=type==="Block"||type==="Wedge"||type==="Plane"?[4,1,2]
+  :type==="Cylinder"?[2,1,2]:type==="Spawn"?[6,.24,6]:[2,2,2];
+ const [sx,sy,sz]=size;
  return {id:makeId(),type,name:type==="Spawn"?"SpawnLocation":(tool?.label||type)+" "+n,
-  x:0,y:type==="Block"?1:type==="Spawn"?.12:type==="Plane"?.02:.5,z:0,
-  sx:type==="Block"||type==="Plane"?4:type==="Spawn"?6:2,
-  sy:type==="Block"?2:type==="Spawn"?.24:1,
-  sz:type==="Block"||type==="Plane"?4:type==="Spawn"?6:2,
-  rx:0,ry:0,rz:0,color:tool?.color||"#8B72C8",roughness:.58,metalness:.08,opacity:1};
+  x:0,y:type==="Spawn"?.12:type==="Plane"?.02:sy/2,z:0,
+  sx,sy,sz,rx:0,ry:0,rz:0,color:tool?.color||"#8B72C8",roughness:.58,metalness:.08,opacity:1};
 }
 
 export default function StudioScreen(){
@@ -50,7 +50,7 @@ export default function StudioScreen(){
  const [revisions,setRevisions]=useState<Revision[]>([]);const [mode,setMode]=useState<TransformMode>("translate");
  const [title,setTitle]=useState("나의 첫 번째 월드");const [description,setDescription]=useState("LANTERN Studio에서 만든 나만의 세계");
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [saved,setSaved]=useState(false);
- const [preview,setPreview]=useState(false);const [showHistory,setShowHistory]=useState(false);const [snapEnabled,setSnapEnabled]=useState(true);
+ const [preview,setPreview]=useState(false);const [showHistory,setShowHistory]=useState(false);const [snapEnabled,setSnapEnabled]=useState(true);const [moveSnap,setMoveSnap]=useState(1);const [sizeSnap,setSizeSnap]=useState(1);const [rotateSnap,setRotateSnap]=useState(15);
 
  useEffect(()=>{let active=true;AsyncStorage.getItem("lantern.auth.token").then(async savedToken=>{
   if(!active||!savedToken)return;setToken(savedToken);
@@ -139,13 +139,13 @@ export default function StudioScreen(){
  const applyTransform=useCallback((id:string,patch:Partial<SceneObject>)=>{
   const next={...patch};
   if(snapEnabled){
-   (["x","y","z"] as const).forEach(key=>{const value=next[key];if(typeof value==="number")next[key]=Math.round(value) as never;});
-   (["sx","sy","sz"] as const).forEach(key=>{const value=next[key];if(typeof value==="number")next[key]=Math.max(.1,Math.round(value*2)/2) as never;});
-   const angleStep=Math.PI/12;
+   (["x","y","z"] as const).forEach(key=>{const value=next[key];if(typeof value==="number")next[key]=Math.round(value/moveSnap)*moveSnap as never;});
+   (["sx","sy","sz"] as const).forEach(key=>{const value=next[key];if(typeof value==="number")next[key]=Math.max(sizeSnap,Math.round(value/sizeSnap)*sizeSnap) as never;});
+   const angleStep=rotateSnap*Math.PI/180;
    (["rx","ry","rz"] as const).forEach(key=>{const value=next[key];if(typeof value==="number")next[key]=Math.round(value/angleStep)*angleStep as never;});
   }
   setObjects(items=>items.map(item=>item.id===id?{...item,...next}:item));setSaved(false);
- },[snapEnabled]);
+ },[snapEnabled,moveSnap,sizeSnap,rotateSnap]);
  const sortedObjects=useMemo(()=>[...objects].sort((a,b)=>(a.type==="Baseplate"?-1:b.type==="Baseplate"?1:a.name.localeCompare(b.name))),[objects]);
  const action=(label:string,onPress:()=>void,primary=false,disabled=false)=><Pressable onPress={onPress} disabled={disabled||busy} style={[s.actionButton,primary&&s.actionPrimary,(disabled||busy)&&s.disabled]}><Text style={[s.actionText,primary&&s.actionPrimaryText]}>{label}</Text></Pressable>;
 
@@ -206,10 +206,16 @@ export default function StudioScreen(){
     </View>
     <View style={s.centerPanel}>
      <View style={s.viewportHeader}><View><Text style={s.viewportTitle}>{preview?"월드 테스트":"3D 작업 공간"}</Text><Text style={s.panelHint}>{preview?"캐릭터 이동 · 카메라 회전":"드래그로 장면 회전 · 오브젝트 선택"}</Text></View>
-      {!preview&&<View style={s.transformTools}><Pressable onPress={()=>setSnapEnabled(value=>!value)} style={[s.transformButton,snapEnabled&&s.transformActive]}><Text style={[s.transformLabel,snapEnabled&&s.transformLabelActive]}>{snapEnabled?"스냅 ON":"스냅 OFF"}</Text></Pressable>{(["translate","rotate","scale"] as TransformMode[]).map(item=><Pressable key={item} onPress={()=>setMode(item)} style={[s.transformButton,mode===item&&s.transformActive]}><Text style={[s.transformLabel,mode===item&&s.transformLabelActive]}>{item==="translate"?"이동":item==="rotate"?"회전":"크기"}</Text></Pressable>)}</View>}
+      {!preview&&<View style={s.transformTools}>
+       <Pressable onPress={()=>setSnapEnabled(value=>!value)} style={[s.transformButton,snapEnabled&&s.transformActive]}><Text style={[s.transformLabel,snapEnabled&&s.transformLabelActive]}>{snapEnabled?"SNAP ON":"SNAP OFF"}</Text></Pressable>
+       <Pressable onPress={()=>setMoveSnap(value=>[.25,.5,1,2,4][([.25,.5,1,2,4].indexOf(value)+1)%5])} style={s.transformButton}><Text style={s.transformLabel}>이동 {moveSnap} stud</Text></Pressable>
+       <Pressable onPress={()=>setSizeSnap(value=>[.25,.5,1,2,4][([.25,.5,1,2,4].indexOf(value)+1)%5])} style={s.transformButton}><Text style={s.transformLabel}>크기 {sizeSnap} stud</Text></Pressable>
+       <Pressable onPress={()=>setRotateSnap(value=>[5,15,30,45,90][([5,15,30,45,90].indexOf(value)+1)%5])} style={s.transformButton}><Text style={s.transformLabel}>회전 {rotateSnap}°</Text></Pressable>
+       {(["translate","rotate","scale"] as TransformMode[]).map(item=><Pressable key={item} onPress={()=>setMode(item)} style={[s.transformButton,mode===item&&s.transformActive]}><Text style={[s.transformLabel,mode===item&&s.transformLabelActive]}>{item==="translate"?"이동 도구":item==="rotate"?"회전 도구":"크기 도구"}</Text></Pressable>)}
+      </View>}
      </View>
      <View style={s.viewportWrap}>{preview?<WorldRuntime objects={objects as RuntimeObject[]}/>:<StudioViewport objects={objects as ViewportObject[]} selected={selected} onSelect={setSelected} mode={mode} onTransform={applyTransform}/>}</View>
-     <View style={s.viewportFooter}><Text style={s.panelHint}>LANTERN 3D EDITOR · Ctrl+D 복제 · Del 삭제 · Ctrl+S 저장</Text><Text style={s.panelHint}>1 이동 · 2 회전 · 3 크기</Text></View>
+     <View style={s.viewportFooter}><Text style={s.panelHint}>우클릭 드래그: 카메라 회전 · 좌클릭: 선택/편집 · 휠: 줌</Text><Text style={s.panelHint}>스터드 단위 · Ctrl+S 저장</Text></View>
     </View>
     <View style={[s.inspector,{width:compact?"100%":250}]}>
      <View style={s.panelHeader}><Text style={s.panelTitle}>속성</Text>{active&&<Text style={s.panelHint}>{active.type.toUpperCase()}</Text>}</View>
@@ -219,7 +225,7 @@ export default function StudioScreen(){
       <Text style={s.fieldLabel}>재질</Text><View style={s.materialList}>{materials.map(material=><Pressable key={material.name} onPress={()=>update({roughness:material.roughness,metalness:material.metalness,opacity:material.opacity})} style={[s.materialButton,(active.roughness??.58)===material.roughness&&s.materialSelected]}><Text style={s.materialText}>{material.name}</Text></Pressable>)}</View>
       <Text style={s.sectionDivider}>변환</Text>
       {(["x","y","z","sx","sy","sz","rx","ry","rz"] as const).map(key=><View key={key} style={s.propertyRow}>
-       <Text style={s.propertyLabel}>{({x:"위치 X",y:"위치 Y",z:"위치 Z",sx:"크기 X",sy:"크기 Y",sz:"크기 Z",rx:"회전 X",ry:"회전 Y",rz:"회전 Z"} as Record<string,string>)[key]}</Text>
+       <Text style={s.propertyLabel}>{({x:"위치 X (stud)",y:"위치 Y (stud)",z:"위치 Z (stud)",sx:"크기 X (stud)",sy:"크기 Y (stud)",sz:"크기 Z (stud)",rx:"회전 X",ry:"회전 Y",rz:"회전 Z"} as Record<string,string>)[key]}</Text>
        <View style={s.stepper}><Pressable onPress={()=>update({[key]:active[key]-1})} style={s.stepButton}><Text style={s.stepText}>−</Text></Pressable><Text style={s.propertyValue}>{key[0]==="r"?(active[key]*180/Math.PI).toFixed(0)+"°":active[key].toFixed(1)}</Text><Pressable onPress={()=>update({[key]:active[key]+1})} style={s.stepButton}><Text style={s.stepText}>＋</Text></Pressable></View>
       </View>)}
       <View style={s.objectActions}><Pressable onPress={duplicate} style={s.smallButton}><Text style={s.smallButtonText}>복제</Text></Pressable><Pressable onPress={removeSelected} style={s.smallButton}><Text style={s.smallButtonText}>삭제</Text></Pressable></View>
