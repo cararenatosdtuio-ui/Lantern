@@ -1,18 +1,18 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 const packs = [
-  { code: "LC_100", coins: 100, price: "₩1,000" },
-  { code: "LC_500", coins: 500, price: "₩5,000", popular: true },
-  { code: "LC_1000", coins: 1000, price: "₩10,000" }
+  { code: "LC_100", baseCoins: 100, siteCoins: 120, price: "₩1,000" },
+  { code: "LC_500", baseCoins: 500, siteCoins: 600, price: "₩5,000", popular: true },
+  { code: "LC_1000", baseCoins: 1000, siteCoins: 1200, price: "₩10,000" }
 ] as const;
 
 type Wallet = { currency: "LC"; balance: number; cashConversion: false; transfersEnabled: false };
 type Transaction = { id: string; kind: string; amount: number; balance_after: number; description: string; created_at: string };
-type Topup = { order: { id: string; package_code: string; amount_krw: number; coins: number; status: string }; payment: { method: string; bankName: string | null; accountNumber: string | null; accountHolder: string | null; notice: string } };
+type Topup = { order: { id: string; package_code: string; amount_krw: number; coins: number; base_coins?: number; bonus_coins?: number; purchase_channel?: string; status: string }; payment: { method: string; bankName: string | null; accountNumber: string | null; accountHolder: string | null; notice: string } };
 
 export default function WalletScreen() {
   const router = useRouter();
@@ -64,7 +64,8 @@ export default function WalletScreen() {
   async function createTopup(code: string) {
     setBusy(true); setError("");
     try {
-      const data = await request("/api/v1/wallet/topups", "POST", { packageCode: code });
+      const checkoutPath = Platform.OS === "web" ? "/api/v1/wallet/site-topups" : "/api/v1/wallet/topups";
+      const data = await request(checkoutPath, "POST", { packageCode: code });
       setPending(data);
     } catch (e: any) { setError(e.message || "충전 주문을 만들지 못했어요."); }
     finally { setBusy(false); }
@@ -102,10 +103,10 @@ export default function WalletScreen() {
         </View>
         <View style={s.panel}>
           <Text style={s.panelTitle}>LC 충전</Text>
-          <Text style={s.hint}>현재는 계좌이체 주문 방식입니다. 실제 입금 확인 후 운영자 확인을 거쳐 LC가 자동 적립됩니다.</Text>
+          <Text style={s.hint}>{Platform.OS === "web" ? "공식 웹사이트에서 충전하면 같은 금액에 LC를 20% 더 드립니다." : "인게임 충전 기본 지급량입니다. 웹사이트에서 충전하면 동일 금액에 20% 추가 지급됩니다."} 실제 입금 확인 후 LC가 적립됩니다.</Text>
           {packs.map(p => <Pressable key={p.code} style={s.pack} onPress={() => createTopup(p.code)} disabled={busy}>
-            <View><Text style={s.packCoins}>{p.coins.toLocaleString()} LC</Text><Text style={s.packSub}>LANTERN COIN</Text></View>
-            <Text style={s.packPrice}>{p.price}  ›</Text>
+            <View><Text style={s.packCoins}>{(Platform.OS === "web" ? p.siteCoins : p.baseCoins).toLocaleString()} LC</Text><Text style={s.packSub}>{Platform.OS === "web" ? `기본 ${p.baseCoins.toLocaleString()} + 보너스 ${(p.siteCoins-p.baseCoins).toLocaleString()} LC` : "IN-GAME BASE RATE"}</Text></View>
+            <View style={{alignItems:"flex-end"}}><Text style={s.packPrice}>{p.price}  ›</Text>{Platform.OS === "web" ? <Text style={s.bonusTag}>WEB +20%</Text> : null}</View>
           </Pressable>)}
         </View>
         {pending && <View style={s.panel}>
@@ -114,7 +115,8 @@ export default function WalletScreen() {
           <Text style={s.bank}>{pending.payment.bankName || "입금 계좌 미설정"}</Text>
           <Text style={s.account}>{pending.payment.accountNumber || "운영자 계좌 설정 필요"}</Text>
           <Text style={s.hint}>예금주: {pending.payment.accountHolder || "-"}</Text>
-          <Text style={s.hint}>{pending.order.amount_krw.toLocaleString()}원 입금 → {pending.order.coins.toLocaleString()} LC</Text>
+          <Text style={s.hint}>{pending.order.amount_krw.toLocaleString()}원 입금 → {pending.order.coins.toLocaleString()} LC 지급</Text>
+          {Number(pending.order.bonus_coins || 0) > 0 ? <Text style={s.bonusLine}>기본 {Number(pending.order.base_coins).toLocaleString()} LC + 사이트 보너스 {Number(pending.order.bonus_coins).toLocaleString()} LC</Text> : null}
           <Text style={s.warning}>{pending.payment.notice}</Text>
         </View>}
         <View style={s.panel}>
@@ -132,5 +134,5 @@ export default function WalletScreen() {
 }
 
 const s = StyleSheet.create({
-  safe:{flex:1,backgroundColor:"#090810"},header:{height:64,paddingHorizontal:20,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1,borderBottomColor:"#252032"},back:{color:"#BDA0F2",fontWeight:"700"},brand:{color:"#F7F3FF",fontWeight:"900",letterSpacing:2,fontSize:12},content:{width:"100%",maxWidth:680,alignSelf:"center",padding:22,paddingBottom:60},kicker:{color:"#B78CFF",fontSize:10,fontWeight:"800",letterSpacing:3,marginTop:20},title:{color:"#FFF",fontSize:34,fontWeight:"900",marginTop:8},subtitle:{color:"#9B94A9",fontSize:13,lineHeight:21,marginTop:8,marginBottom:24},balance:{backgroundColor:"#211632",borderWidth:1,borderColor:"#67458D",borderRadius:20,padding:24,marginBottom:16},balanceLabel:{color:"#C7B5E3",fontSize:12},balanceAmount:{color:"#FFF",fontSize:42,fontWeight:"900",marginTop:12},lc:{color:"#C29BFF",fontSize:18},refresh:{alignSelf:"flex-start",marginTop:16},refreshText:{color:"#D5BFFF",fontSize:12,fontWeight:"700"},panel:{backgroundColor:"#14111D",borderWidth:1,borderColor:"#30283D",borderRadius:18,padding:20,marginBottom:16},panelTitle:{color:"#FFF",fontSize:18,fontWeight:"800",marginBottom:8},hint:{color:"#91899F",fontSize:12,lineHeight:19,marginBottom:12},input:{backgroundColor:"#0B0912",borderWidth:1,borderColor:"#393047",borderRadius:10,padding:14,color:"#FFF",marginTop:10},primary:{backgroundColor:"#A77CEB",padding:15,borderRadius:11,alignItems:"center",marginTop:14},primaryText:{color:"#160D25",fontWeight:"900"},pack:{backgroundColor:"#1B1725",borderWidth:1,borderColor:"#3B304B",padding:15,borderRadius:12,marginTop:10,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},packCoins:{color:"#FFF",fontSize:17,fontWeight:"900"},packSub:{color:"#8D849C",fontSize:9,letterSpacing:1,marginTop:3},packPrice:{color:"#C7A6FF",fontWeight:"800"},bank:{color:"#E2D4F9",fontWeight:"800",fontSize:14,marginTop:12},account:{color:"#FFF",fontWeight:"900",fontSize:22,marginTop:5},warning:{color:"#D9B978",fontSize:12,lineHeight:18,marginTop:12},tx:{flexDirection:"row",alignItems:"center",paddingVertical:13,borderTopWidth:1,borderTopColor:"#2A2433"},txTitle:{color:"#E9E3F2",fontSize:13,fontWeight:"700"},txDate:{color:"#81798D",fontSize:10,marginTop:5},txAmount:{fontWeight:"900",fontSize:13},positive:{color:"#9BE0B0"},negative:{color:"#E5A0A9"},policy:{padding:18,borderRadius:14,backgroundColor:"#171320",marginTop:8},policyTitle:{color:"#D9C5F8",fontWeight:"800",marginBottom:8},policyText:{color:"#91899F",fontSize:12,lineHeight:21},error:{color:"#FF9FA7",fontSize:12,marginBottom:20}
+  safe:{flex:1,backgroundColor:"#090810"},header:{height:64,paddingHorizontal:20,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1,borderBottomColor:"#252032"},back:{color:"#BDA0F2",fontWeight:"700"},brand:{color:"#F7F3FF",fontWeight:"900",letterSpacing:2,fontSize:12},content:{width:"100%",maxWidth:680,alignSelf:"center",padding:22,paddingBottom:60},kicker:{color:"#B78CFF",fontSize:10,fontWeight:"800",letterSpacing:3,marginTop:20},title:{color:"#FFF",fontSize:34,fontWeight:"900",marginTop:8},subtitle:{color:"#9B94A9",fontSize:13,lineHeight:21,marginTop:8,marginBottom:24},balance:{backgroundColor:"#211632",borderWidth:1,borderColor:"#67458D",borderRadius:20,padding:24,marginBottom:16},balanceLabel:{color:"#C7B5E3",fontSize:12},balanceAmount:{color:"#FFF",fontSize:42,fontWeight:"900",marginTop:12},lc:{color:"#C29BFF",fontSize:18},refresh:{alignSelf:"flex-start",marginTop:16},refreshText:{color:"#D5BFFF",fontSize:12,fontWeight:"700"},panel:{backgroundColor:"#14111D",borderWidth:1,borderColor:"#30283D",borderRadius:18,padding:20,marginBottom:16},panelTitle:{color:"#FFF",fontSize:18,fontWeight:"800",marginBottom:8},hint:{color:"#91899F",fontSize:12,lineHeight:19,marginBottom:12},input:{backgroundColor:"#0B0912",borderWidth:1,borderColor:"#393047",borderRadius:10,padding:14,color:"#FFF",marginTop:10},primary:{backgroundColor:"#A77CEB",padding:15,borderRadius:11,alignItems:"center",marginTop:14},primaryText:{color:"#160D25",fontWeight:"900"},pack:{backgroundColor:"#1B1725",borderWidth:1,borderColor:"#3B304B",padding:15,borderRadius:12,marginTop:10,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},packCoins:{color:"#FFF",fontSize:17,fontWeight:"900"},packSub:{color:"#8D849C",fontSize:9,letterSpacing:1,marginTop:3},packPrice:{color:"#C7A6FF",fontWeight:"800"},bonusTag:{color:"#9FE5B7",fontSize:10,fontWeight:"900",marginTop:5},bonusLine:{color:"#A8E6B9",fontSize:12,fontWeight:"800",marginTop:7},bank:{color:"#E2D4F9",fontWeight:"800",fontSize:14,marginTop:12},account:{color:"#FFF",fontWeight:"900",fontSize:22,marginTop:5},warning:{color:"#D9B978",fontSize:12,lineHeight:18,marginTop:12},tx:{flexDirection:"row",alignItems:"center",paddingVertical:13,borderTopWidth:1,borderTopColor:"#2A2433"},txTitle:{color:"#E9E3F2",fontSize:13,fontWeight:"700"},txDate:{color:"#81798D",fontSize:10,marginTop:5},txAmount:{fontWeight:"900",fontSize:13},positive:{color:"#9BE0B0"},negative:{color:"#E5A0A9"},policy:{padding:18,borderRadius:14,backgroundColor:"#171320",marginTop:8},policyTitle:{color:"#D9C5F8",fontWeight:"800",marginBottom:8},policyText:{color:"#91899F",fontSize:12,lineHeight:21},error:{color:"#FF9FA7",fontSize:12,marginBottom:20}
 });
