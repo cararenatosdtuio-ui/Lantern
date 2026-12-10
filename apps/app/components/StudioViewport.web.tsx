@@ -37,6 +37,10 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
     camera.position.set(18,16,22);
     const orbit=new OrbitControls(camera,renderer.domElement);
     orbit.enableDamping=true;orbit.target.set(0,1,0);orbit.maxPolarAngle=Math.PI*.49;
+    orbit.mouseButtons.LEFT=-1 as any;
+    orbit.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
+    orbit.mouseButtons.RIGHT=THREE.MOUSE.ROTATE;
+    orbit.screenSpacePanning=true;
     scene.add(new THREE.HemisphereLight(0xdcd2ff,0x292337,2));
     const sun=new THREE.DirectionalLight(0xffffff,2.2);
     sun.position.set(12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
