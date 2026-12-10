@@ -31,7 +31,7 @@ const demoWorlds = [
   { id: "void-arena", title: "VOID ARENA", genre: "ACTION", description: "Enter the arena and test your skills.", status: "prototype" }
 ];
 const dbRequired = (res: express.Response) => res.status(503).json({ error: "DATABASE_NOT_CONFIGURED", message: "Configure DATABASE_URL and apply the SQL migrations." });
-const registerSchema = z.object({ username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/), email: z.string().email().max(254), password: z.string().min(10).max(128) });
+const registerSchema = z.object({ username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/), email: z.string().trim().email().max(254), password: z.string().min(10).max(128) });
 const loginSchema = z.object({ email: z.string().trim().min(1).max(254), password: z.string().min(1).max(128) });
 const passwordChangeSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(10).max(128) });
 const passwordResetRequestSchema = z.object({ email: z.string().email().max(254) });
