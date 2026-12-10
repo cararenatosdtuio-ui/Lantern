@@ -14,6 +14,7 @@ const reportInput = z.object({
 });
 const avatarInput = z.object({
   version: z.literal(1),
+  rig: z.enum(["R6","R15"]).default("R6"),
   preset: z.string().trim().min(1).max(60),
   colors: z.record(z.string().regex(/^#[0-9A-Fa-f]{6}$/)).default({})
 });
