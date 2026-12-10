@@ -10,6 +10,7 @@ export default function RootDocument({ children }: PropsWithChildren) {
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
         <meta name="theme-color" content="#0D0B12" />
         <meta name="color-scheme" content="dark" />
+        <script src="https://js.tosspayments.com/v2/standard" async />
         <title>LANTERN — 너의 세계를 시작해</title>
         <ScrollViewStyleReset />
         <style>{`
