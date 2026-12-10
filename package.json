@@ -1,0 +1,14 @@
+{
+  "name": "lantern-platform",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "web": "npm run web --workspace @lantern/app",
+    "android": "npm run android --workspace @lantern/app",
+    "ios": "npm run ios --workspace @lantern/app",
+    "api": "npm run dev --workspace @lantern/api",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": { "node": ">=20" }
+}
