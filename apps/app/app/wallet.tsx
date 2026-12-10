@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
-const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
 const packs = [
   { code: "LC_100", baseCoins: 100, siteCoins: 120, price: "₩1,000" },
   { code: "LC_500", baseCoins: 500, siteCoins: 600, price: "₩5,000", popular: true },
