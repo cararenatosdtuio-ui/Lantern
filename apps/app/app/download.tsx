@@ -1,11 +1,157 @@
 import { useRouter } from "expo-router";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-const WINDOWS_BUILD="https://github.com/cararenatosdtuio-ui/Lantern/actions/runs/48548732987";
-const ANDROID_BUILD="https://github.com/cararenatosdtuio-ui/Lantern/actions/runs/48550154853";
-const REPO="https://github.com/cararenatosdtuio-ui/Lantern";
-export default function DownloadScreen(){const router=useRouter();return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content}>
-<Pressable onPress={()=>router.back()}><Text style={s.back}>‹ LANTERN 홈으로</Text></Pressable><Text style={s.eyebrow}>PLAY ANYWHERE</Text><Text style={s.title}>LANTERN 다운로드</Text><Text style={s.desc}>Windows 설치 프로그램은 빌드에 성공했습니다. Android APK는 현재 빌드 검증 중이며, iPhone 배포는 Apple 서명과 심사가 필요합니다.</Text>
-{[{name:"Windows PC",detail:"Windows 10/11 · 64-bit",status:"설치 프로그램 빌드 성공",note:"LANTERN-Setup-0.2.0.exe · GitHub Actions의 LANTERN-Windows-x64 아티팩트에서 ZIP을 내려받아 EXE를 실행하세요.",icon:"▣",url:WINDOWS_BUILD,button:"Windows 설치 파일 받기"},{name:"Android",detail:"Android 스마트폰 및 태블릿",status:"APK 빌드 검증 중",note:"APK가 생성되면 이 빌드 실행에서 LANTERN-Android-APK 파일을 내려받을 수 있습니다.",icon:"◈",url:ANDROID_BUILD,button:"Android 빌드 상태 확인"},{name:"iPhone · iPad",detail:"iOS 및 iPadOS",status:"스토어 배포 전",note:"Apple 개발자 계정의 서명 인증서, 앱 식별자, App Store Connect 상품 설정 및 심사 완료 후 배포됩니다.",icon:"●",url:REPO,button:"프로젝트 및 출시 상태"}].map(item=><View key={item.name} style={s.card}><View style={s.icon}><Text style={s.iconText}>{item.icon}</Text></View><View style={s.info}><Text style={s.name}>{item.name}</Text><Text style={s.detail}>{item.detail}</Text><Text style={s.status}>{item.status}</Text><Text style={s.note}>{item.note}</Text><Pressable style={s.buttonAlt} onPress={()=>Linking.openURL(item.url)}><Text style={s.buttonAltText}>{item.button} ↗</Text></Pressable></View></View>)}
-<View style={s.web}><Text style={s.webTitle}>지금 바로 웹에서 시작하기</Text><Text style={s.note}>별도 설치 없이 브라우저에서 LANTERN을 이용할 수 있습니다.</Text><Pressable style={s.button} onPress={()=>router.replace("/")}><Text style={s.buttonText}>웹 버전 열기</Text></Pressable></View><Text style={s.footer}>공식 설치 파일은 LANTERN 공식 릴리스 및 스토어 링크를 통해서만 배포합니다.</Text></ScrollView></SafeAreaView>}
-const s=StyleSheet.create({safe:{flex:1,backgroundColor:"#090810"},content:{width:"100%",maxWidth:900,alignSelf:"center",padding:24,paddingBottom:70},back:{color:"#BDA0F4",fontWeight:"800",marginBottom:34},eyebrow:{color:"#B78CFF",fontSize:10,fontWeight:"900",letterSpacing:3},title:{color:"#FFF",fontSize:34,fontWeight:"900",marginTop:10},desc:{color:"#A49BAF",fontSize:13,lineHeight:22,marginTop:10,marginBottom:25},card:{flexDirection:"row",gap:18,backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:18,padding:20,marginBottom:14},icon:{width:62,height:62,borderRadius:16,backgroundColor:"#30213F",alignItems:"center",justifyContent:"center"},iconText:{fontSize:30,color:"#D5B7FF"},info:{flex:1},name:{color:"#FFF",fontSize:19,fontWeight:"900"},detail:{color:"#93899F",fontSize:11,marginTop:5},status:{color:"#E6C58B",fontSize:11,fontWeight:"800",marginTop:13},note:{color:"#8F879A",fontSize:11,lineHeight:18,marginTop:6},button:{alignSelf:"flex-start",backgroundColor:"#A77BEA",paddingHorizontal:16,paddingVertical:11,borderRadius:9,marginTop:15},buttonText:{color:"#170F23",fontWeight:"900",fontSize:11},buttonAlt:{alignSelf:"flex-start",borderWidth:1,borderColor:"#70538E",paddingHorizontal:16,paddingVertical:11,borderRadius:9,marginTop:15},buttonAltText:{color:"#E8D9FF",fontWeight:"800",fontSize:11},web:{backgroundColor:"#171322",padding:23,borderRadius:17,marginTop:20,borderWidth:1,borderColor:"#3C2D50"},webTitle:{color:"#FFF",fontSize:18,fontWeight:"900"},footer:{color:"#665E72",fontSize:10,lineHeight:17,textAlign:"center",marginTop:25}});
+import { Ionicons } from "@expo/vector-icons";
+
+const WINDOWS_ARTIFACT = "https://github.com/cararenatosdtuio-ui/Lantern/actions/runs/48548732987/artifacts/16406557263";
+const ANDROID_ARTIFACT = "https://github.com/cararenatosdtuio-ui/Lantern/actions/runs/48551162585/artifacts/16407889952";
+const IOS_STATUS = "https://github.com/cararenatosdtuio-ui/Lantern";
+const HOME = "https://lantern-platform.onrender.com";
+
+type CardProps = {
+  title: string;
+  subtitle: string;
+  detail: string;
+  status: string;
+  icon: string;
+  accent: string;
+  action: string;
+  onPress: () => void;
+};
+
+function PlatformCard({ title, subtitle, detail, status, icon, accent, action, onPress }: CardProps) {
+  return (
+    <View style={s.card}>
+      <View style={[s.iconBox, { borderColor: accent + "66", backgroundColor: accent + "1C" }]}>
+        <Ionicons name={icon as never} size={30} color={accent} />
+      </View>
+      <View style={s.cardBody}>
+        <Text style={s.name}>{title}</Text>
+        <Text style={s.detail}>{subtitle}</Text>
+        <View style={s.statusLine}>
+          <View style={[s.statusDot, { backgroundColor: accent }]} />
+          <Text style={s.status}>{status}</Text>
+        </View>
+        <Text style={s.note}>{detail}</Text>
+        <Pressable style={s.downloadButton} onPress={onPress}>
+          <Ionicons name="download-outline" size={17} color="#21152E" />
+          <Text style={s.downloadButtonText}>{action}</Text>
+          <Ionicons name="arrow-up-right" size={15} color="#21152E" />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export default function DownloadScreen() {
+  const router = useRouter();
+  return (
+    <SafeAreaView style={s.safe}>
+      <ScrollView contentContainerStyle={s.content}>
+        <Pressable onPress={() => router.replace("/")} style={s.backRow}>
+          <Ionicons name="arrow-back" size={17} color="#CDB0F1" />
+          <Text style={s.back}>LANTERN 홈으로</Text>
+        </Pressable>
+
+        <View style={s.brandRow}>
+          <View style={s.brandIcon}><Ionicons name="aperture" size={24} color="#E8D9FF" /></View>
+          <Text style={s.brandName}>LANTERN</Text>
+        </View>
+        <Text style={s.eyebrow}>PLAY ANYWHERE</Text>
+        <Text style={s.title}>다운로드 센터</Text>
+        <Text style={s.desc}>
+          현재 테스트용으로 빌드에 성공한 Windows 설치 파일과 Android APK를 받을 수 있습니다.
+          각 버튼을 누르면 LANTERN 공식 GitHub 빌드 아티팩트 다운로드로 이동합니다.
+        </Text>
+
+        <PlatformCard
+          title="Windows PC"
+          subtitle="Windows 10 / 11 · 64-bit"
+          status="빌드 성공 · 테스트 파일 준비됨"
+          detail="ZIP 파일을 받은 뒤 압축을 풀고 LANTERN-Setup-0.2.0.exe를 실행하세요. 설치 과정에서 게시자 확인 경고가 표시될 수 있습니다."
+          icon="logo-windows"
+          accent="#76BFFF"
+          action="Windows 설치 파일 받기"
+          onPress={() => Linking.openURL(WINDOWS_ARTIFACT)}
+        />
+
+        <PlatformCard
+          title="Android"
+          subtitle="Android 스마트폰 및 태블릿"
+          status="빌드 성공 · 테스트 APK 준비됨"
+          detail="ZIP 파일을 내려받아 압축을 푼 뒤 app-debug.apk를 설치하세요. Android가 알 수 없는 앱 설치 권한을 요청할 수 있습니다."
+          icon="logo-android"
+          accent="#8BE2A2"
+          action="Android APK 받기"
+          onPress={() => Linking.openURL(ANDROID_ARTIFACT)}
+        />
+
+        <PlatformCard
+          title="iPhone · iPad"
+          subtitle="iOS / iPadOS"
+          status="네이티브 테스트 빌드 준비 전"
+          detail="현재 iOS 설치 파일은 제공되지 않습니다. iPhone과 iPad에서는 브라우저 웹 버전을 이용할 수 있습니다."
+          icon="logo-apple"
+          accent="#D7CDE3"
+          action="iOS 제작 상태 보기"
+          onPress={() => Linking.openURL(IOS_STATUS)}
+        />
+
+        <View style={s.webCard}>
+          <View style={s.webIcon}><Ionicons name="globe-outline" size={22} color="#DCC7F5" /></View>
+          <View style={s.webCopy}>
+            <Text style={s.webTitle}>웹 버전으로 바로 테스트</Text>
+            <Text style={s.webDesc}>설치 없이 브라우저에서 LANTERN을 열 수 있습니다.</Text>
+          </View>
+          <Pressable style={s.webButton} onPress={() => Linking.openURL(HOME)}>
+            <Text style={s.webButtonText}>웹사이트 열기</Text>
+            <Ionicons name="arrow-up-right" size={15} color="#EADFFF" />
+          </Pressable>
+        </View>
+
+        <View style={s.help}>
+          <Ionicons name="information-circle-outline" size={17} color="#BBA1D7" />
+          <Text style={s.helpText}>
+            설치 파일 버튼을 누르면 GitHub 빌드 결과 페이지가 열립니다. 페이지의 Artifacts 영역에서 ZIP 파일을 내려받으세요.
+            APK 아티팩트는 2026년 12월 24일까지 보관됩니다.
+          </Text>
+        </View>
+        <Text style={s.footer}>LANTERN BETA · WINDOWS & ANDROID TEST BUILDS</Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#090810" },
+  content: { width: "100%", maxWidth: 920, alignSelf: "center", padding: 24, paddingBottom: 70 },
+  backRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 28 },
+  back: { color: "#CDB0F1", fontWeight: "800", fontSize: 12 },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 27 },
+  brandIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: "#342347", borderWidth: 1, borderColor: "#73549B", alignItems: "center", justifyContent: "center" },
+  brandName: { color: "#F5F0FC", fontSize: 17, fontWeight: "900", letterSpacing: 3 },
+  eyebrow: { color: "#B78CFF", fontSize: 10, fontWeight: "900", letterSpacing: 3 },
+  title: { color: "#FFF", fontSize: 34, fontWeight: "900", marginTop: 9 },
+  desc: { color: "#A49BAF", fontSize: 13, lineHeight: 22, marginTop: 10, marginBottom: 25 },
+  card: { flexDirection: "row", gap: 18, backgroundColor: "#15111F", borderWidth: 1, borderColor: "#342744", borderRadius: 18, padding: 20, marginBottom: 14 },
+  iconBox: { width: 62, height: 62, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  cardBody: { flex: 1, minWidth: 0 },
+  name: { color: "#FFF", fontSize: 19, fontWeight: "900" },
+  detail: { color: "#93899F", fontSize: 11, marginTop: 5, lineHeight: 18 },
+  statusLine: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 12 },
+  statusDot: { width: 7, height: 7, borderRadius: 5 },
+  status: { color: "#D9C7EB", fontSize: 11, fontWeight: "800" },
+  note: { color: "#8F879A", fontSize: 11, lineHeight: 18, marginTop: 7 },
+  downloadButton: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#D4B6F5", paddingHorizontal: 15, paddingVertical: 12, borderRadius: 9, marginTop: 15 },
+  downloadButtonText: { color: "#21152E", fontWeight: "900", fontSize: 11 },
+  webCard: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 13, backgroundColor: "#1B1525", borderWidth: 1, borderColor: "#49365E", borderRadius: 16, padding: 18, marginTop: 8 },
+  webIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#342347", alignItems: "center", justifyContent: "center" },
+  webCopy: { flex: 1, minWidth: 180 },
+  webTitle: { color: "#FFF", fontWeight: "900", fontSize: 14 },
+  webDesc: { color: "#A99DB4", fontSize: 10, marginTop: 5 },
+  webButton: { flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: "#72598A" },
+  webButtonText: { color: "#EADFFF", fontSize: 10, fontWeight: "800" },
+  help: { flexDirection: "row", alignItems: "flex-start", gap: 9, marginTop: 20, padding: 14, borderRadius: 11, backgroundColor: "#17131D" },
+  helpText: { color: "#A69BAF", flex: 1, fontSize: 10, lineHeight: 17 },
+  footer: { color: "#665E72", fontSize: 9, letterSpacing: 1.1, textAlign: "center", marginTop: 27 }
+});
