@@ -21,6 +21,7 @@ app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") || true }));
 app.use(express.json({ limit: "256kb" }));
 app.use("/api/v1/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: true, legacyHeaders: false }));
 app.use("/api/v1/payments", rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false }));
+app.use("/api/v1/wallet", rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false }));
 
 const demoWorlds = [
   { id: "starfall", title: "STARFALL", genre: "ADVENTURE", description: "A journey through forgotten skies.", status: "prototype" },
