@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /account
+Disallow: /admin
+Disallow: /auth
+Disallow: /studio
+Disallow: /wallet
+
+Sitemap: https://lantern-platform.onrender.com/sitemap.xml
