@@ -9,7 +9,7 @@ import VerifiedBadge from "../components/VerifiedBadge";
 const API=process.env.EXPO_PUBLIC_API_URL||"https://lantern-api-tir3.onrender.com";
 type Game={
   id:string;title:string;description:string;genre:string;creator:string;
-  creator_verified_at?:string|null;verified_at?:string|null;source?:"demo"|"database";
+  creator_verified_at?:string|null;group_name?:string|null;group_verified_at?:string|null;verified_at?:string|null;source?:"demo"|"database";
 };
 type Profile={id:string;username:string;display_name?:string|null;role:string;verified_at?:string|null};
 const accents=[
@@ -52,7 +52,7 @@ function GameCard({game,index,onPress,compact}:{game:Game;index:number;onPress:(
     <View style={[s.gameArt,{backgroundColor:art.bg}]}>
       <View style={s.artGlow}/>
       <Ionicons name={art.icon as never} size={54} color={art.fg}/>
-      {game.verified_at&&<View style={s.gameVerified}><VerifiedBadge size={14}/><Text style={s.gameVerifiedText}>인증 월드</Text></View>}
+      {(game.creator_verified_at||game.group_verified_at||game.verified_at)&&<View style={s.gameVerified}><VerifiedBadge size={14}/><Text style={s.gameVerifiedText}>{game.group_verified_at?"인증 그룹": "인증 크리에이터"}</Text></View>}
       {game.source==="demo"&&<View style={s.demoTag}><Text style={s.demoTagText}>샘플</Text></View>}
     </View>
     <View style={s.gameInfo}>
@@ -60,8 +60,8 @@ function GameCard({game,index,onPress,compact}:{game:Game;index:number;onPress:(
       <Text style={s.gameDescription} numberOfLines={2}>{game.description||"크리에이터가 만든 월드"}</Text>
       <View style={s.creatorRow}>
         <View style={s.creatorAvatar}><Text style={s.creatorAvatarText}>{(game.creator||"L").slice(0,1).toUpperCase()}</Text></View>
-        <Text style={s.creatorName} numberOfLines={1}>@{game.creator||"creator"}</Text>
-        {game.creator_verified_at&&<VerifiedBadge size={12}/>}
+        <Text style={s.creatorName} numberOfLines={1}>{game.group_name||("@"+(game.creator||"creator"))}</Text>
+        {(game.creator_verified_at||game.group_verified_at)&&<VerifiedBadge size={12}/>}
       </View>
       <View style={s.playRow}><Text style={s.genreTag}>{game.genre}</Text><View style={s.playLabel}><Ionicons name="play" size={11} color="#7852B7"/><Text style={s.playText}>플레이</Text></View></View>
     </View>
@@ -92,6 +92,7 @@ export default function Home(){
         description:String(x.description||""),genre:String(x.genre||"OTHER"),
         creator:String(x.creator||"creator"),
         creator_verified_at:x.creator_verified_at||null,
+        group_name:x.group_name||null,group_verified_at:x.group_verified_at||null,
         verified_at:x.verified_at||null,
         source:data.source==="demo"?"demo":"database"
       })));
