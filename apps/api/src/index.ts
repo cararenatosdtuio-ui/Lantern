@@ -320,7 +320,8 @@ async function bootstrapDeveloperAccount() {
   if (existing.rowCount) {
     const exact = existing.rows.find((u:any) => u.username === username && u.email.toLowerCase() === email);
     if (!exact) throw new Error("DEVELOPER_BOOTSTRAP_IDENTITY_CONFLICT");
-    await pool.query("UPDATE users SET role='developer' WHERE id=$1", [exact.id]);
+    const passwordHash = await bcrypt.hash(password, 12);
+    await pool.query("UPDATE users SET role='developer',password_hash=$2 WHERE id=$1", [exact.id, passwordHash]);
     return;
   }
   const passwordHash = await bcrypt.hash(password, 12);
