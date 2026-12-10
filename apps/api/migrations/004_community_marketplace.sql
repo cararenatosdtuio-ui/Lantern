@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS user_inventory (
 
 CREATE TABLE IF NOT EXISTS moderation_actions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  moderator_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  moderator_id UUID REFERENCES users(id) ON DELETE RESTRICT,
   target_type TEXT NOT NULL CHECK (target_type IN ('user','world','post','comment')),
   target_id TEXT NOT NULL,
   action TEXT NOT NULL CHECK (action IN ('hide','remove','restore','warn','suspend')),
