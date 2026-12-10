@@ -50,7 +50,7 @@ export default function StudioScreen(){
  const [revisions,setRevisions]=useState<Revision[]>([]);const [mode,setMode]=useState<TransformMode>("translate");
  const [title,setTitle]=useState("나의 첫 번째 월드");const [description,setDescription]=useState("LANTERN Studio에서 만든 나만의 세계");
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [saved,setSaved]=useState(false);
- const [preview,setPreview]=useState(false);const [showHistory,setShowHistory]=useState(false);
+ const [preview,setPreview]=useState(false);const [showHistory,setShowHistory]=useState(false);const [snapEnabled,setSnapEnabled]=useState(true);
 
  useEffect(()=>{let active=true;AsyncStorage.getItem("lantern.auth.token").then(async savedToken=>{
   if(!active||!savedToken)return;setToken(savedToken);
@@ -122,8 +122,15 @@ export default function StudioScreen(){
   setObjects(items=>items.filter(item=>item.id!==active.id));setSelected(null);setSaved(false);
  }
  const applyTransform=useCallback((id:string,patch:Partial<SceneObject>)=>{
-  setObjects(items=>items.map(item=>item.id===id?{...item,...patch}:item));setSaved(false);
- },[]);
+  const next={...patch};
+  if(snapEnabled){
+   (["x","y","z"] as const).forEach(key=>{const value=next[key];if(typeof value==="number")next[key]=Math.round(value) as never;});
+   (["sx","sy","sz"] as const).forEach(key=>{const value=next[key];if(typeof value==="number")next[key]=Math.max(.1,Math.round(value*2)/2) as never;});
+   const angleStep=Math.PI/12;
+   (["rx","ry","rz"] as const).forEach(key=>{const value=next[key];if(typeof value==="number")next[key]=Math.round(value/angleStep)*angleStep as never;});
+  }
+  setObjects(items=>items.map(item=>item.id===id?{...item,...next}:item));setSaved(false);
+ },[snapEnabled]);
  const sortedObjects=useMemo(()=>[...objects].sort((a,b)=>(a.type==="Baseplate"?-1:b.type==="Baseplate"?1:a.name.localeCompare(b.name))),[objects]);
  const action=(label:string,onPress:()=>void,primary=false,disabled=false)=><Pressable onPress={onPress} disabled={disabled||busy} style={[s.actionButton,primary&&s.actionPrimary,(disabled||busy)&&s.disabled]}><Text style={[s.actionText,primary&&s.actionPrimaryText]}>{label}</Text></Pressable>;
 
@@ -184,7 +191,7 @@ export default function StudioScreen(){
     </View>
     <View style={s.centerPanel}>
      <View style={s.viewportHeader}><View><Text style={s.viewportTitle}>{preview?"월드 테스트":"3D 작업 공간"}</Text><Text style={s.panelHint}>{preview?"캐릭터 이동 · 카메라 회전":"드래그로 장면 회전 · 오브젝트 선택"}</Text></View>
-      {!preview&&<View style={s.transformTools}>{(["translate","rotate","scale"] as TransformMode[]).map(item=><Pressable key={item} onPress={()=>setMode(item)} style={[s.transformButton,mode===item&&s.transformActive]}><Text style={[s.transformLabel,mode===item&&s.transformLabelActive]}>{item==="translate"?"이동":item==="rotate"?"회전":"크기"}</Text></Pressable>)}</View>}
+      {!preview&&<View style={s.transformTools}><Pressable onPress={()=>setSnapEnabled(value=>!value)} style={[s.transformButton,snapEnabled&&s.transformActive]}><Text style={[s.transformLabel,snapEnabled&&s.transformLabelActive]}>{snapEnabled?"스냅 ON":"스냅 OFF"}</Text></Pressable>{(["translate","rotate","scale"] as TransformMode[]).map(item=><Pressable key={item} onPress={()=>setMode(item)} style={[s.transformButton,mode===item&&s.transformActive]}><Text style={[s.transformLabel,mode===item&&s.transformLabelActive]}>{item==="translate"?"이동":item==="rotate"?"회전":"크기"}</Text></Pressable>)}</View>}
      </View>
      <View style={s.viewportWrap}>{preview?<WorldRuntime objects={objects as RuntimeObject[]}/>:<StudioViewport objects={objects as ViewportObject[]} selected={selected} onSelect={setSelected} mode={mode} onTransform={applyTransform}/>}</View>
      <View style={s.viewportFooter}><Text style={s.panelHint}>LANTERN 3D EDITOR</Text><Text style={s.panelHint}>X / Y / Z · {preview?"PLAY MODE":mode.toUpperCase()}</Text></View>
