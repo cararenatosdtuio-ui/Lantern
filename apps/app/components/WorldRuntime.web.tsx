@@ -42,7 +42,7 @@ export default function WorldRuntime({ objects }: Props) {
     controls.minDistance = 4;
     controls.maxDistance = 35;
     controls.maxPolarAngle = Math.PI * 0.48;
-    controls.target.set(0, 1, 0);
+    controls.target.set(spawnPoint?.x ?? 0, 1, spawnPoint?.z ?? 0);
 
     scene.add(new THREE.HemisphereLight(0xd9d3ff, 0x30243b, 1.9));
     const sun = new THREE.DirectionalLight(0xffffff, 2.1);
@@ -69,7 +69,8 @@ export default function WorldRuntime({ objects }: Props) {
       new THREE.CapsuleGeometry(0.38, 0.78, 5, 10),
       new THREE.MeshStandardMaterial({ color: "#c9a6ff", roughness: 0.48, emissive: "#49316c", emissiveIntensity: 0.28 })
     );
-    player.position.set(0, 0.95, 0);
+    const spawnPoint = latest.current.find((item) => item.type === "Spawn");
+    player.position.set(spawnPoint?.x ?? 0, 0.95, spawnPoint?.z ?? 0);
     player.castShadow = true;
     scene.add(player);
 
@@ -123,7 +124,8 @@ export default function WorldRuntime({ objects }: Props) {
     const up = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
-    window.addEventListener("blur", () => keys.clear());
+    const clearKeys = () => keys.clear();
+    window.addEventListener("blur", clearKeys);
 
     const resize = () => {
       const width = Math.max(el.clientWidth, 1);
@@ -148,7 +150,7 @@ export default function WorldRuntime({ objects }: Props) {
       camera.getWorldDirection(forward);
       forward.y = 0;
       forward.normalize();
-      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).negate().normalize();
+      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
       const move = new THREE.Vector3();
       if (keys.has("w") || keys.has("arrowup")) move.add(forward);
       if (keys.has("s") || keys.has("arrowdown")) move.sub(forward);
@@ -188,6 +190,7 @@ export default function WorldRuntime({ objects }: Props) {
       observer.disconnect();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clearKeys);
       controls.dispose();
       scene.traverse((node) => {
         const mesh = node as THREE.Mesh;
