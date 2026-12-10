@@ -66,6 +66,7 @@ export default function AccountScreen(){
      <Text style={s.panelTitle}>서비스 바로가기</Text>
      {([["/studio","LANTERN Studio","월드 제작과 편집"],["/avatar","아바타 스튜디오","프리셋과 색상 변경"],["/market","크리에이터 마켓","아이템 등록과 보관함"],["/friends","친구","플레이어 검색과 친구 요청"],["/community","커뮤니티","게시글과 댓글"],["/wallet","LC 지갑","잔액과 충전 내역"],["/settings","보안 설정","비밀번호 변경"]] as const).map(([path,label,detail])=><Pressable key={path} onPress={()=>router.push(path as never)} style={s.linkRow}><View style={{flex:1}}><Text style={s.linkTitle}>{label}</Text><Text style={s.note}>{detail}</Text></View><Text style={s.arrow}>›</Text></Pressable>)}
     </View>
+    {(profile.role==="developer"||profile.role==="admin")&&<View style={s.panel}><Text style={s.panelTitle}>개발자 도구</Text><Pressable onPress={()=>router.push("/admin" as never)} style={s.linkRow}><View style={{flex:1}}><Text style={s.linkTitle}>운영자 센터</Text><Text style={s.note}>충전 주문과 커뮤니티 신고 관리</Text></View><Text style={s.arrow}>›</Text></Pressable></View>}
     <View style={s.panel}>
      <Text style={s.panelTitle}>계정 정보</Text>
      <View style={s.infoRow}><Text style={s.infoLabel}>이메일</Text><Text style={s.infoValue}>{profile.email}</Text></View>
