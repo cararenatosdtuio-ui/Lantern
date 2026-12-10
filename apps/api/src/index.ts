@@ -113,8 +113,10 @@ app.get("/api/v1/games", async (req, res) => {
   if (genre && !allowedGenres.includes(genre)) return res.status(400).json({ error: "INVALID_GENRE" });
   const result = await pool.query(
     `SELECT w.id,w.title,w.description,w.genre,w.created_at,w.verified_at,
-       u.username AS creator,u.verified_at AS creator_verified_at
+       u.username AS creator,u.verified_at AS creator_verified_at,
+       g.name AS group_name,g.verified_at AS group_verified_at
      FROM worlds w JOIN users u ON u.id=w.owner_id
+     LEFT JOIN lantern_groups g ON g.id=w.group_id
      WHERE w.visibility='public' AND w.status='published'
        AND ($1='' OR w.title ILIKE '%'||$1||'%' OR w.description ILIKE '%'||$1||'%')
        AND ($2='' OR w.genre=$2)
