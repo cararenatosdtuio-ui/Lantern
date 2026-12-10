@@ -22,10 +22,23 @@ export default function AuthScreen() {
       const endpoint = mode==="login" ? "/api/v1/auth/login" : mode==="register" ? "/api/v1/auth/register" : mode==="forgot" ? "/api/v1/auth/password-reset/request" : "/api/v1/auth/password-reset/confirm";
       const response = await fetch(API + endpoint, {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify(mode==="login"?{email,password}:mode==="register"?{username,email,password}:mode==="forgot"?{email}:{token:params.resetToken,newPassword})
+        body:JSON.stringify(mode==="login"?{email:email.trim(),password}:mode==="register"?{username:username.trim(),email:email.trim(),password}:mode==="forgot"?{email:email.trim()}:{token:params.resetToken,newPassword})
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || data.error || "계정 요청에 실패했어요.");
+      if (!response.ok) {
+        const fields = data.details?.fieldErrors || {};
+        const fieldMessages = [
+          ...(fields.username || []).map((v:string)=>"닉네임: "+v),
+          ...(fields.email || []).map((v:string)=>"이메일: "+v),
+          ...(fields.password || []).map((v:string)=>"비밀번호: "+v)
+        ];
+        const translated = data.error === "INVALID_INPUT" && fieldMessages.length
+          ? fieldMessages.join("\\n")
+          : data.error === "USERNAME_RESERVED" ? "이 닉네임은 사용할 수 없습니다."
+          : data.error === "ACCOUNT_ALREADY_EXISTS" ? "이미 가입된 닉네임 또는 이메일입니다."
+          : data.message || data.error || "계정 요청에 실패했어요.";
+        throw new Error(translated);
+      }
       if (mode==="forgot") { setSuccess(data.message || "메일함에서 재설정 링크를 확인해 주세요."); return; }
       if (mode==="reset") { setSuccess(data.message || "비밀번호가 변경됐습니다. 새 비밀번호로 로그인해 주세요."); setMode("login"); setPassword(""); setNewPassword(""); router.setParams({resetToken: undefined}); return; }
       await AsyncStorage.setItem("lantern.auth.token",data.token);
