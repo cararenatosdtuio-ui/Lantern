@@ -388,23 +388,26 @@ registerPlatformFeatureRoutes(app, pool, auth, admin);
 app.use((_req,res)=>res.status(404).json({error:"NOT_FOUND"}));
 async function bootstrapDeveloperAccount() {
   if (!pool) return;
-  const username = process.env.LANTERN_DEVELOPER_USERNAME;
-  const email = process.env.LANTERN_DEVELOPER_EMAIL?.toLowerCase();
-  const password = process.env.LANTERN_DEVELOPER_PASSWORD;
-  if (!username || !email || !password) return;
-  if (username !== "Lantern" || password.length < 10 || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) {
-    throw new Error("DEVELOPER_BOOTSTRAP_CONFIGURATION_INVALID");
-  }
-  const existing = await pool.query("SELECT id,username,email FROM users WHERE lower(email)=lower($1) OR username=$2", [email, username]);
-  if (existing.rowCount) {
-    const exact = existing.rows.find((u:any) => u.username === username && u.email.toLowerCase() === email);
-    if (!exact) throw new Error("DEVELOPER_BOOTSTRAP_IDENTITY_CONFLICT");
+  const accounts = [
+    { username: process.env.LANTERN_DEVELOPER_USERNAME, email: process.env.LANTERN_DEVELOPER_EMAIL?.toLowerCase(), password: process.env.LANTERN_DEVELOPER_PASSWORD },
+    { username: process.env.LANTERN_SECOND_DEVELOPER_USERNAME, email: process.env.LANTERN_SECOND_DEVELOPER_EMAIL?.toLowerCase(), password: process.env.LANTERN_SECOND_DEVELOPER_PASSWORD }
+  ].filter((account:any) => account.username || account.email || account.password);
+  for (const account of accounts) {
+    const { username, email, password } = account;
+    if (!username || !email || !password || password.length < 10 || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) {
+      throw new Error("DEVELOPER_BOOTSTRAP_CONFIGURATION_INVALID");
+    }
+    const existing = await pool.query("SELECT id,username,email FROM users WHERE lower(email)=lower($1) OR lower(username)=lower($2)", [email, username]);
+    if (existing.rowCount) {
+      const exact = existing.rows.find((u:any) => u.username.toLowerCase() === username.toLowerCase() && u.email.toLowerCase() === email);
+      if (!exact) throw new Error("DEVELOPER_BOOTSTRAP_IDENTITY_CONFLICT");
+      const passwordHash = await bcrypt.hash(password, 12);
+      await pool.query("UPDATE users SET role='developer',password_hash=$2 WHERE id=$1", [exact.id, passwordHash]);
+      continue;
+    }
     const passwordHash = await bcrypt.hash(password, 12);
-    await pool.query("UPDATE users SET role='developer',password_hash=$2 WHERE id=$1", [exact.id, passwordHash]);
-    return;
+    await pool.query("INSERT INTO users(username,email,password_hash,role) VALUES($1,$2,$3,'developer')", [username,email,passwordHash]);
   }
-  const passwordHash = await bcrypt.hash(password, 12);
-  await pool.query("INSERT INTO users(username,email,password_hash,role) VALUES($1,$2,$3,'developer')", [username,email,passwordHash]);
 }
 async function runMigrations(database: Pool) {
   await database.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
