@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "LANTERN Studio",
+    "slug": "lantern-studio",
+    "scheme": "lantern-studio",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lantern.studio",
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "com.lantern.studio",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#090810"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "name": "LANTERN Studio",
+      "description": "Build and publish your worlds with LANTERN Studio."
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
