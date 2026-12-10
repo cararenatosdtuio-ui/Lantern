@@ -19,6 +19,7 @@ export default function PlayScreen() {
   const [game, setGame] = useState<Game | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [token, setToken] = useState("");
+  const [avatarRig, setAvatarRig] = useState<"R6"|"R15">("R6");
   const [myName, setMyName] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(true);
@@ -40,6 +41,9 @@ export default function PlayScreen() {
     AsyncStorage.getItem("lantern.auth.token").then(async (saved) => {
       if (!active || !saved) return;
       setToken(saved);
+      const avatarResponse = await fetch(API + "/api/v1/me/avatar", { headers: { Authorization: "Bearer " + saved } });
+      const avatarData = await avatarResponse.json();
+      if (active && avatarResponse.ok) setAvatarRig(avatarData.avatar_data?.rig === "R15" ? "R15" : "R6");
       const rawUser = await AsyncStorage.getItem("lantern.auth.user");
       if (!active || !rawUser) return;
       try { setMyName(JSON.parse(rawUser).username || "나"); } catch { setMyName("나"); }
@@ -120,7 +124,7 @@ export default function PlayScreen() {
         <View style={s.meta}><Text style={s.metaText}>{game.genre}</Text><Text style={s.metaText}>제작자 · {game.creator || "LANTERN Creator"}</Text><Text style={s.metaText}>{objects.length}개 오브젝트</Text><Text style={s.metaText}>동시 접속 {Number(game.concurrent_players||0).toLocaleString()}명</Text></View>
         <View style={s.gamePanel}>
           <View style={s.runtimeHeader}><Text style={s.runtimeTitle}>월드 플레이</Text><Text style={s.runtimeHint}>PC: WASD / 방향키 · Space 점프 · 드래그 회전</Text></View>
-          {objects.length > 0 ? <WorldRuntime objects={objects}/> : <View style={s.empty}><Text style={s.emptyTitle}>월드에 아직 오브젝트가 없어요.</Text><Text style={s.muted}>제작자가 Studio에서 오브젝트를 추가하고 새 버전으로 저장하면 이곳에서 플레이할 수 있어요.</Text></View>}
+          {objects.length > 0 ? <WorldRuntime objects={objects} avatarRig={avatarRig}/> : <View style={s.empty}><Text style={s.emptyTitle}>월드에 아직 오브젝트가 없어요.</Text><Text style={s.muted}>제작자가 Studio에서 오브젝트를 추가하고 새 버전으로 저장하면 이곳에서 플레이할 수 있어요.</Text></View>}
         </View>
         <View style={s.chatPanel}>
           <View style={s.chatHeading}><Text style={s.sectionTitle}>월드 채팅</Text><Text style={s.muted}>10초마다 새 메시지 확인</Text></View>
