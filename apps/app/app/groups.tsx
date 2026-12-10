@@ -123,11 +123,9 @@ export default function GroupsScreen(){
     setBusy(true);setError("");setNotice("");
     try{
       await call("/api/v1/groups/"+selected.id+"/membership","DELETE");
-      const oldId=selected.id;
-      setSelected(null);setMembers([]);setWorlds([]);
       await loadGroups();
+      setSelected(null);setMembers([]);setWorlds([]);
       setNotice("그룹에서 탈퇴했어요.");
-      setItems(p=>p.map(g=>g.id===oldId?{...g,is_member:false}:g));
     }catch(e:any){setError(e.message||"그룹에서 탈퇴하지 못했어요.");}
     finally{setBusy(false);}
   }
