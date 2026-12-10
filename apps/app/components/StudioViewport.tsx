@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useRef} from "react";
 import {GLView} from "expo-gl";
-import {Text,View} from "react-native";
+import {Platform,Text,View} from "react-native";
 import * as THREE from "three";
 
 export type SceneObject={
@@ -18,7 +18,7 @@ type NativeScene={
   group:THREE.Group;meshes:Map<string,THREE.Mesh>;frame:number;
   theta:number;phi:number;radius:number;target:THREE.Vector3;
 };
-type Gesture={startX:number;startY:number;lastX:number;lastY:number;objectId:string|null;moved:boolean};
+type Gesture={button:number;startX:number;startY:number;lastX:number;lastY:number;objectId:string|null;moved:boolean};
 
 function geometryFor(item:SceneObject):THREE.BufferGeometry{
   switch(item.type){
@@ -77,6 +77,7 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
   latest.current={objects,selected,mode,onSelect,onTransform};
   const gesture=useRef<Gesture|null>(null);
   const layout=useRef({width:1,height:1});
+  const container=useRef<any>(null);
 
   const onContextCreate=useCallback((gl:any)=>{
     const canvas={
@@ -158,6 +159,105 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
     native.current=null;
   },[]);
 
+  useEffect(()=>{
+    if(Platform.OS!=="web")return;
+    const element=container.current as HTMLElement|null;
+    if(!element)return;
+    const updateOrbit=(state:NativeScene,dx:number,dy:number)=>{
+      state.theta-=dx*.008;
+      state.phi=THREE.MathUtils.clamp(state.phi+dy*.008,.08,1.42);
+      const h=Math.cos(state.phi)*state.radius;
+      state.camera.position.set(
+        state.target.x+Math.sin(state.theta)*h,
+        state.target.y+Math.sin(state.phi)*state.radius,
+        state.target.z+Math.cos(state.theta)*h
+      );
+      state.camera.lookAt(state.target);
+    };
+    const updatePan=(state:NativeScene,dx:number,dy:number)=>{
+      const right=new THREE.Vector3().setFromMatrixColumn(state.camera.matrix,0);
+      const up=new THREE.Vector3().setFromMatrixColumn(state.camera.matrix,1);
+      const amount=state.radius*.0017;
+      const shift=right.multiplyScalar(-dx*amount).add(up.multiplyScalar(dy*amount));
+      state.target.add(shift);state.camera.position.add(shift);state.camera.lookAt(state.target);
+    };
+    const onContextMenu=(event:MouseEvent)=>event.preventDefault();
+    const onMouseDown=(event:MouseEvent)=>{
+      if(event.button!==0&&event.button!==1&&event.button!==2)return;
+      const state=native.current;if(!state)return;
+      event.preventDefault();
+      const rect=element.getBoundingClientRect();
+      const x=event.clientX-rect.left,y=event.clientY-rect.top;
+      layout.current={width:Math.max(rect.width,1),height:Math.max(rect.height,1)};
+      let objectId:string|null=null;
+      if(event.button===0){
+        const pointer=new THREE.Vector2(x/Math.max(rect.width,1)*2-1,-(y/Math.max(rect.height,1)*2-1));
+        const raycaster=new THREE.Raycaster();raycaster.setFromCamera(pointer,state.camera);
+        const hits=raycaster.intersectObjects(Array.from(state.meshes.values()),false);
+        if(hits.length)objectId=String(hits[0].object.userData.sceneId);
+        latest.current.onSelect(objectId);
+      }
+      gesture.current={button:event.button,startX:x,startY:y,lastX:x,lastY:y,objectId,moved:false};
+      if(event.button===2)element.style.cursor="grabbing";
+      else if(event.button===1)element.style.cursor="move";
+      else element.style.cursor=objectId?"grabbing":"default";
+    };
+    const onMouseMove=(event:MouseEvent)=>{
+      const g=gesture.current,state=native.current;if(!g||!state)return;
+      const rect=element.getBoundingClientRect();
+      const x=event.clientX-rect.left,y=event.clientY-rect.top;
+      const dx=x-g.lastX,dy=y-g.lastY;g.lastX=x;g.lastY=y;
+      if(Math.hypot(x-g.startX,y-g.startY)>3)g.moved=true;
+      if(g.button===2){updateOrbit(state,dx,dy);return;}
+      if(g.button===1){updatePan(state,dx,dy);return;}
+      if(g.button!==0||!g.objectId)return;
+      const mesh=state.meshes.get(g.objectId);if(!mesh)return;
+      if(latest.current.mode==="translate"){mesh.position.x+=dx*.035;mesh.position.z+=dy*.035;}
+      else if(latest.current.mode==="rotate"){mesh.rotation.y+=dx*.012;mesh.rotation.x+=dy*.01;}
+      else{
+        mesh.scale.x=Math.max(.1,mesh.scale.x+dx*.018);
+        mesh.scale.z=Math.max(.1,mesh.scale.z+dx*.018);
+        mesh.scale.y=Math.max(.1,mesh.scale.y-dy*.018);
+      }
+    };
+    const onMouseUp=()=>{
+      const g=gesture.current,state=native.current;
+      if(g?.button===0&&g.moved&&g.objectId&&state){
+        const mesh=state.meshes.get(g.objectId);
+        if(mesh)latest.current.onTransform?.(g.objectId,{
+          x:+mesh.position.x.toFixed(3),y:+mesh.position.y.toFixed(3),z:+mesh.position.z.toFixed(3),
+          sx:+mesh.scale.x.toFixed(3),sy:+mesh.scale.y.toFixed(3),sz:+mesh.scale.z.toFixed(3),
+          rx:+mesh.rotation.x.toFixed(4),ry:+mesh.rotation.y.toFixed(4),rz:+mesh.rotation.z.toFixed(4)
+        });
+      }
+      gesture.current=null;element.style.cursor="default";
+    };
+    const onWheel=(event:WheelEvent)=>{
+      const state=native.current;if(!state)return;
+      event.preventDefault();
+      state.radius=THREE.MathUtils.clamp(state.radius*Math.exp(event.deltaY*.001),3,260);
+      const h=Math.cos(state.phi)*state.radius;
+      state.camera.position.set(
+        state.target.x+Math.sin(state.theta)*h,
+        state.target.y+Math.sin(state.phi)*state.radius,
+        state.target.z+Math.cos(state.theta)*h
+      );
+      state.camera.lookAt(state.target);
+    };
+    element.addEventListener("contextmenu",onContextMenu);
+    element.addEventListener("mousedown",onMouseDown);
+    element.addEventListener("wheel",onWheel,{passive:false});
+    window.addEventListener("mousemove",onMouseMove);
+    window.addEventListener("mouseup",onMouseUp);
+    return()=>{
+      element.removeEventListener("contextmenu",onContextMenu);
+      element.removeEventListener("mousedown",onMouseDown);
+      element.removeEventListener("wheel",onWheel);
+      window.removeEventListener("mousemove",onMouseMove);
+      window.removeEventListener("mouseup",onMouseUp);
+    };
+  },[]);
+  
   const onLayout=(event:any)=>{
     const {width,height}=event.nativeEvent.layout;
     layout.current={width:Math.max(width,1),height:Math.max(height,1)};
@@ -178,7 +278,7 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
       if(hits.length)objectId=String(hits[0].object.userData.sceneId);
     }
     latest.current.onSelect(objectId);
-    gesture.current={startX:x,startY:y,lastX:x,lastY:y,objectId,moved:false};
+    gesture.current={button:0,startX:x,startY:y,lastX:x,lastY:y,objectId,moved:false};
   };
 
   const onTouchMove=(event:any)=>{
@@ -228,7 +328,7 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
   return <View
     onLayout={onLayout}
     onStartShouldSetResponder={()=>true}
-    onMoveShouldSetResponder={()=>true}
+    onMoveShouldSetResponder={()=>Platform.OS!=="web"}
     onResponderGrant={onTouchStart}
     onResponderMove={onTouchMove}
     onResponderRelease={onTouchEnd}
