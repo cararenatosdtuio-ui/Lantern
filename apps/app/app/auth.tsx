@@ -63,7 +63,7 @@ export default function AuthScreen() {
         {(mode==="login"||mode==="register")&&<TextInput style={s.input} value={password} onChangeText={setPassword} placeholder="비밀번호 (10자 이상)" placeholderTextColor="#777" secureTextEntry/>}
         {mode==="reset"&&<TextInput style={s.input} value={newPassword} onChangeText={setNewPassword} placeholder="새 비밀번호 (10자 이상)" placeholderTextColor="#777" secureTextEntry/>}
         {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-        {!!success&&<Text accessibilityRole="status" style={s.success}>{success}</Text>}
+        {!!success&&<Text accessibilityLiveRegion="polite" style={s.success}>{success}</Text>}
         <Pressable style={[s.primary,busy&&{opacity:.6}]} onPress={submit} disabled={busy||(mode!=="reset"&&!email.trim())||(mode==="login"&&!password)||(mode==="register"&&(password.length<10||username.trim().length<3))||(mode==="reset"&&newPassword.length<10)}>
           {busy?<ActivityIndicator color="#170F23"/>:<Text style={s.primaryText}>{mode==="login"?"로그인":mode==="register"?"계정 만들기":mode==="forgot"?"재설정 이메일 보내기":"새 비밀번호 저장"}</Text>}
         </Pressable>
