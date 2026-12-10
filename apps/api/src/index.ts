@@ -147,16 +147,54 @@ app.patch("/api/v1/me", auth, async (req, res) => {
   const r = await pool.query("UPDATE users SET bio=COALESCE($2,bio),display_name=COALESCE($3,display_name) WHERE id=$1 RETURNING id,username,email,bio,display_name", [(req as any).user.sub, parsed.data.bio ?? null, parsed.data.displayName ?? null]);
   return res.json({ user: r.rows[0] });
 });
+app.get("/api/v1/users/search", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const q = String(req.query.q || "").trim().slice(0, 24);
+  if (q.length < 2) return res.status(400).json({ error: "SEARCH_TOO_SHORT" });
+  const r = await pool.query(
+    `SELECT u.id,u.username,u.display_name
+     FROM users u
+     WHERE u.id<>$1 AND u.username ILIKE '%'||$2||'%'
+       AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
+     ORDER BY u.username ASC LIMIT 20`,
+    [(req as any).user.sub,q]
+  );
+  return res.json({ items: r.rows });
+});
 app.post("/api/v1/friends/:userId", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
-  if (req.params.userId === (req as any).user.sub) return res.status(400).json({ error: "CANNOT_FRIEND_SELF" });
-  const r = await pool.query("INSERT INTO friend_requests(sender_id,receiver_id) VALUES($1,$2) ON CONFLICT(sender_id,receiver_id) DO NOTHING RETURNING id,status", [(req as any).user.sub, req.params.userId]);
-  return res.status(201).json({ request: r.rows[0] || { status: "already_requested" } });
+  const me=(req as any).user.sub;
+  const target=req.params.userId;
+  if (target===me) return res.status(400).json({error:"CANNOT_FRIEND_SELF"});
+  const exists=await pool.query("SELECT id FROM users WHERE id=$1",[target]);
+  if(!exists.rowCount) return res.status(404).json({error:"USER_NOT_FOUND"});
+  const prior=await pool.query("SELECT id,sender_id,receiver_id,status FROM friend_requests WHERE (sender_id=$1 AND receiver_id=$2) OR (sender_id=$2 AND receiver_id=$1) ORDER BY created_at DESC LIMIT 1",[me,target]);
+  if(prior.rowCount){
+    const existing=prior.rows[0];
+    if(existing.status==="accepted") return res.json({request:{id:existing.id,status:"accepted"}});
+    if(existing.sender_id===target) return res.status(409).json({error:"REQUEST_RECEIVED",requestId:existing.id});
+    return res.json({request:{id:existing.id,status:"already_requested"}});
+  }
+  const r=await pool.query("INSERT INTO friend_requests(sender_id,receiver_id) VALUES($1,$2) RETURNING id,status,sender_id,receiver_id",[me,target]);
+  return res.status(201).json({request:r.rows[0]});
 });
 app.get("/api/v1/friends", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
-  const r = await pool.query("SELECT fr.id,fr.status,u.id AS user_id,u.username,u.display_name FROM friend_requests fr JOIN users u ON u.id=CASE WHEN fr.sender_id=$1 THEN fr.receiver_id ELSE fr.sender_id END WHERE (fr.sender_id=$1 OR fr.receiver_id=$1) AND fr.status IN ('pending','accepted') ORDER BY fr.created_at DESC", [(req as any).user.sub]);
+  const r = await pool.query(
+    `SELECT fr.id,fr.sender_id,fr.receiver_id,fr.status,fr.created_at,
+      u.id AS user_id,u.username,u.display_name
+     FROM friend_requests fr
+     JOIN users u ON u.id=CASE WHEN fr.sender_id=$1 THEN fr.receiver_id ELSE fr.sender_id END
+     WHERE (fr.sender_id=$1 OR fr.receiver_id=$1) AND fr.status IN ('pending','accepted')
+     ORDER BY fr.created_at DESC`,
+    [(req as any).user.sub]
+  );
   return res.json({ items: r.rows });
+});
+app.post("/api/v1/friends/requests/:id/decline", auth, async (req,res) => {
+  if (!pool) return dbRequired(res);
+  const r=await pool.query("UPDATE friend_requests SET status='declined',updated_at=NOW() WHERE id=$1 AND receiver_id=$2 AND status='pending' RETURNING id,status",[req.params.id,(req as any).user.sub]);
+  return r.rowCount ? res.json({request:r.rows[0]}) : res.status(404).json({error:"REQUEST_NOT_FOUND"});
 });
 app.post("/api/v1/friends/requests/:id/accept", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
