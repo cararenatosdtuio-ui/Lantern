@@ -12,7 +12,9 @@ LANTERN is an independent game discovery, creation, and community platform targe
 - User accounts and creator profiles.
 - Friends and world message history.
 - World drafts, editing metadata, and publishing state.
-- Avatar, inventory, marketplace, creator tools and game runtime are in the roadmap.
+- Avatar preset/color editor, creator marketplace, LC purchases, inventory, community comments, player search and friend requests are connected to the shared account APIs.
+- LANTERN Studio edits block/spawn/light scenes, stores immutable revisions and publishes the saved scene.
+- Published scenes can be explored in a basic web 3D preview with keyboard movement/jump and in a touch-operated mobile preview; this is not yet a general-purpose multiplayer scripting runtime.
 - **Payments: Korean won bank transfer only.** LANTERN COIN (LC) wallet and ledger APIs are implemented; automatic bank-deposit reconciliation and PG checkout are not enabled.
 
 ## Technology
@@ -51,7 +53,7 @@ Android development requires Android Studio/Android SDK. Native iOS builds requi
 - `GET /api/v1/games`, `GET /api/v1/games/:id`
 - `POST /api/v1/auth/register`, `POST /api/v1/auth/login`
 - `GET/PATCH /api/v1/me`
-- `GET /api/v1/friends`, friend request and accept endpoints
+- `GET /api/v1/users/search?q=...`, `GET /api/v1/friends`, friend request, accept and decline endpoints
 - `GET/POST /api/v1/worlds`, edit and publish endpoints
 - `GET/POST /api/v1/worlds/:id/messages`
 - `POST/GET /api/v1/payments/orders` (bank transfer only)
@@ -75,7 +77,7 @@ All changes are committed as new Git commits on the existing `main` branch. Earl
 
 ## Important production gates
 
-The current code is not a complete production release. A real 3D engine/runtime, multiplayer orchestration, full Studio editor, avatars, inventory, asset marketplace, moderation/admin tools, live messaging, payment reconciliation, privacy/security reviews, app signing and store approvals remain to be implemented and tested. Never treat demo worlds or pending bank transfers as production features.
+The current code is not a complete production release. The 3D player is a basic scene preview, not a general-purpose engine. Multiplayer orchestration, full Studio gizmos/terrain/assets, executable game scripting and sandboxing, real-time presence, production moderation/admin dashboard, file upload/CDN security, payment reconciliation, privacy/security reviews, app signing and store approvals remain to be implemented and tested. Never treat demo worlds or pending bank transfers as production features.
 
 ## Client builds
 
