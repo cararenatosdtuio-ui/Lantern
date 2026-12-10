@@ -33,6 +33,13 @@ function geometryFor(item:SceneObject):THREE.BufferGeometry{
 }
 
 function applyObjects(native:NativeScene,objects:SceneObject[]){
+  native.group.traverse(node=>{
+    const drawable=node as THREE.Mesh;
+    drawable.geometry?.dispose();
+    const material=drawable.material;
+    if(Array.isArray(material))material.forEach(part=>part.dispose());
+    else material?.dispose();
+  });
   native.group.clear();
   native.meshes.clear();
   for(const item of objects){
