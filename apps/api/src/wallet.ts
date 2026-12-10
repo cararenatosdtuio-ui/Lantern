@@ -57,7 +57,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
     if (!parsed.success) return res.status(400).json({ error: "INVALID_PACKAGE" });
     const selected = packages[parsed.data.packageCode];
     const result = await pool.query(
-      "INSERT INTO coin_topup_orders(user_id,package_code,amount_krw,coins,status) VALUES($1,$2,$3,$4,'pending') RETURNING id,package_code,amount_krw,coins,status,created_at",
+      "INSERT INTO coin_topup_orders(user_id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,status) VALUES($1,$2,$3,$4,$4,0,'app','pending') RETURNING id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,status,created_at",
       [userId(req), parsed.data.packageCode, selected.amountKrw, selected.coins]
     );
     return res.status(201).json({
@@ -72,10 +72,37 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
     });
   });
 
+  // Website-only checkout: 20% extra LC compared with in-game top-ups.
+  // The server fixes the bonus; the client cannot submit or alter the multiplier.
+  app.post("/api/v1/wallet/site-topups", auth, async (req, res) => {
+    if (!pool) return unavailable(res);
+    const allowedOrigin = new URL(process.env.SITE_ORIGIN || "https://lantern-platform.onrender.com").origin;
+    if (req.get("origin") !== allowedOrigin) return res.status(403).json({ error: "SITE_CHECKOUT_ONLY" });
+    const parsed = topupSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "INVALID_PACKAGE" });
+    const selected = packages[parsed.data.packageCode];
+    const bonusCoins = Math.floor(selected.coins / 5);
+    const totalCoins = selected.coins + bonusCoins;
+    const result = await pool.query(
+      "INSERT INTO coin_topup_orders(user_id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,status) VALUES($1,$2,$3,$4,$5,$6,'website','pending') RETURNING id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,status,created_at",
+      [userId(req), parsed.data.packageCode, selected.amountKrw, totalCoins, selected.coins, bonusCoins]
+    );
+    return res.status(201).json({
+      order: { ...result.rows[0], amount_krw: Number(result.rows[0].amount_krw), coins: Number(result.rows[0].coins), base_coins: Number(result.rows[0].base_coins), bonus_coins: Number(result.rows[0].bonus_coins) },
+      payment: {
+        method: "bank_transfer",
+        bankName: process.env.TRANSFER_BANK_NAME || null,
+        accountNumber: process.env.TRANSFER_ACCOUNT_NUMBER || null,
+        accountHolder: process.env.TRANSFER_ACCOUNT_HOLDER || null,
+        notice: "사이트 충전 20% 보너스가 포함된 주문입니다. 실제 입금 확인 후 총 LC가 적립됩니다."
+      }
+    });
+  });
+
   app.get("/api/v1/wallet/topups", auth, async (req, res) => {
     if (!pool) return unavailable(res);
     const result = await pool.query(
-      "SELECT id,package_code,amount_krw,coins,status,created_at,paid_at FROM coin_topup_orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",
+      "SELECT id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,status,created_at,paid_at FROM coin_topup_orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",
       [userId(req)]
     );
     return res.json({ items: result.rows.map((row: any) => ({ ...row, amount_krw: Number(row.amount_krw), coins: Number(row.coins) })) });
@@ -132,7 +159,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
         await client.query("UPDATE wallet_accounts SET balance=$2,updated_at=NOW() WHERE user_id=$1", [row.user_id,nextBalance]);
         await client.query(
           "INSERT INTO wallet_ledger(user_id,kind,amount,balance_after,reference_type,reference_id,description,idempotency_key) VALUES($1,'topup',$2,$3,'topup_order',$4,$5,$6)",
-          [row.user_id,row.coins,nextBalance,row.id, "LANTERN COIN 충전", "topup:"+row.id]
+          [row.user_id,row.coins,nextBalance,row.id, row.purchase_channel === "website" ? "LANTERN 사이트 충전 (+20% 보너스)" : "LANTERN 인게임 충전", "topup:"+row.id]
         );
         const updated = await client.query("UPDATE coin_topup_orders SET status='paid',paid_at=NOW() WHERE id=$1 RETURNING id,status,coins,paid_at", [row.id]);
         return { ...updated.rows[0], balance: nextBalance };
