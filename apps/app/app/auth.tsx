@@ -1,0 +1,54 @@
+import { useState } from "react";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useRouter } from "expo-router";
+
+const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+export default function AuthScreen() {
+  const router = useRouter();
+  const [mode,setMode] = useState<"login"|"register">("login");
+  const [username,setUsername] = useState("");
+  const [email,setEmail] = useState("");
+  const [password,setPassword] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  async function submit() {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(API + (mode==="login"?"/api/v1/auth/login":"/api/v1/auth/register"), {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(mode==="login"?{email,password}:{username,email,password})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || "계정 요청에 실패했어요.");
+      await AsyncStorage.setItem("lantern.auth.token",data.token);
+      await AsyncStorage.setItem("lantern.auth.user",JSON.stringify(data.user));
+      router.replace("/");
+    } catch(e:any) { setError(e.message || "네트워크 오류가 발생했어요."); }
+    finally { setBusy(false); }
+  }
+  return <SafeAreaView style={s.safe}>
+    <ScrollView contentContainerStyle={s.content}>
+      <Pressable onPress={()=>router.back()}><Text style={s.back}>‹ 돌아가기</Text></Pressable>
+      <View style={s.brand}><Text style={s.brandText}>LANTERN</Text><Text style={s.brandSub}>YOUR WORLD STARTS HERE</Text></View>
+      <View style={s.card}>
+        <View style={s.tabs}>
+          <Pressable style={[s.tab,mode==="login"&&s.tabOn]} onPress={()=>{setMode("login");setError("");}}><Text style={[s.tabText,mode==="login"&&s.tabTextOn]}>로그인</Text></Pressable>
+          <Pressable style={[s.tab,mode==="register"&&s.tabOn]} onPress={()=>{setMode("register");setError("");}}><Text style={[s.tabText,mode==="register"&&s.tabTextOn]}>회원가입</Text></Pressable>
+        </View>
+        <Text style={s.title}>{mode==="login"?"다시 만나서 반가워요.":"랜턴에 오신 것을 환영해요."}</Text>
+        <Text style={s.desc}>계정으로 로그인하면 제작물과 커뮤니티 기능을 이용할 수 있어요.</Text>
+        {mode==="register"&&<TextInput style={s.input} value={username} onChangeText={setUsername} placeholder="사용자 이름 (3~24자)" placeholderTextColor="#777" autoCapitalize="none" maxLength={24}/>}
+        <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="이메일" placeholderTextColor="#777" autoCapitalize="none" keyboardType="email-address"/>
+        <TextInput style={s.input} value={password} onChangeText={setPassword} placeholder="비밀번호 (10자 이상)" placeholderTextColor="#777" secureTextEntry/>
+        {!!error&&<Text style={s.error}>{error}</Text>}
+        <Pressable style={[s.primary,busy&&{opacity:.6}]} onPress={submit} disabled={busy||!email.trim()||password.length< (mode==="login"?1:10)||(mode==="register"&&username.trim().length<3)}>
+          {busy?<ActivityIndicator color="#170F23"/>:<Text style={s.primaryText}>{mode==="login"?"로그인":"계정 만들기"}</Text>}
+        </Pressable>
+      </View>
+      <Text style={s.note}>계정 정보는 LANTERN API를 통해 처리되며 비밀번호는 서버에서 해시 처리됩니다.</Text>
+    </ScrollView>
+  </SafeAreaView>;
+}
+const s=StyleSheet.create({safe:{flex:1,backgroundColor:"#090810"},content:{flexGrow:1,width:"100%",maxWidth:620,alignSelf:"center",padding:22,justifyContent:"center"},back:{color:"#BDA0F4",fontWeight:"800",marginBottom:36},brand:{alignItems:"center",marginBottom:30},brandText:{color:"#FFF",fontSize:30,fontWeight:"900",letterSpacing:6},brandSub:{color:"#A984E8",fontSize:9,fontWeight:"900",letterSpacing:3,marginTop:8},card:{backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:20,padding:22},tabs:{flexDirection:"row",backgroundColor:"#0D0A14",padding:4,borderRadius:12,marginBottom:24},tab:{flex:1,padding:12,alignItems:"center",borderRadius:9},tabOn:{backgroundColor:"#332344"},tabText:{color:"#92899F",fontWeight:"800"},tabTextOn:{color:"#EBDFFF"},title:{color:"#FFF",fontSize:23,fontWeight:"900"},desc:{color:"#A49BAF",fontSize:12,lineHeight:19,marginTop:8,marginBottom:14},input:{backgroundColor:"#0B0911",borderWidth:1,borderColor:"#3A3048",borderRadius:10,padding:14,color:"#FFF",marginTop:10},primary:{backgroundColor:"#A77BEA",padding:15,borderRadius:10,alignItems:"center",marginTop:18},primaryText:{color:"#170F23",fontWeight:"900"},error:{color:"#FF9999",marginTop:12},note:{color:"#6F687C",fontSize:10,lineHeight:17,textAlign:"center",marginTop:20}});
