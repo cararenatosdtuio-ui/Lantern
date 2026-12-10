@@ -46,9 +46,9 @@ function NewbieMini(){
   </View>;
 }
 
-function GameCard({game,index,onPress}:{game:Game;index:number;onPress:()=>void}){
+function GameCard({game,index,onPress,compact}:{game:Game;index:number;onPress:()=>void;compact:boolean}){
   const art=accents[index%accents.length];
-  return <Pressable style={s.gameCard} onPress={onPress}>
+  return <Pressable style={[s.gameCard,compact&&s.gameCardCompact]} onPress={onPress}>
     <View style={[s.gameArt,{backgroundColor:art.bg}]}>
       <View style={s.artGlow}/>
       <Ionicons name={art.icon as never} size={54} color={art.fg}/>
@@ -210,7 +210,7 @@ export default function Home(){
         {loading?<View style={s.stateBox}><ActivityIndicator color="#8059C4"/><Text style={s.stateText}>월드를 불러오는 중...</Text></View>:
           error?<View style={s.stateBox}><Ionicons name="cloud-offline-outline" size={28} color="#A5A0AB"/><Text style={s.stateText}>{error}</Text><Pressable onPress={loadGames}><Text style={s.retryText}>다시 시도</Text></Pressable></View>:
           filtered.length>0?<View style={s.gameGrid}>
-            {filtered.map((game,index)=><GameCard key={game.id} game={game} index={index} onPress={()=>go("/play?id="+encodeURIComponent(game.id))}/>)}
+            {filtered.map((game,index)=><GameCard key={game.id} game={game} index={index} compact={compact} onPress={()=>go("/play?id="+encodeURIComponent(game.id))}/>)}
           </View>:<View style={s.emptyBox}>
             <View style={s.emptyIcon}><Ionicons name="game-controller-outline" size={30} color="#8059C4"/></View>
             <Text style={s.emptyTitle}>{games.length===0?"아직 공개된 게임이 없어요.":"검색 결과가 없어요."}</Text>
@@ -269,7 +269,7 @@ const s=StyleSheet.create({
   sectionHead:{flexDirection:"row",justifyContent:"space-between",alignItems:"flex-end",marginTop:4,marginBottom:12},sectionEyebrow:{color:"#938D9B",fontSize:8,fontWeight:"900",letterSpacing:1.4},sectionTitle:{color:"#282631",fontSize:18,fontWeight:"900",marginTop:4},resultCount:{fontSize:10,color:"#88838F",fontWeight:"800"},
   genreList:{gap:8,paddingBottom:18},genreChip:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:13,paddingVertical:10,borderRadius:9,borderWidth:1,borderColor:"#E2E1E7",backgroundColor:"#FFFFFF"},genreChipActive:{backgroundColor:"#8058C5",borderColor:"#8058C5"},genreText:{fontSize:10,color:"#676271",fontWeight:"800"},genreTextActive:{color:"#FFFFFF"},
   gameGrid:{flexDirection:"row",flexWrap:"wrap",gap:13},
-  gameCard:{width:"31.7%",minWidth:205,maxWidth:340,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E5E4E9",borderRadius:13,overflow:"hidden",marginBottom:3},
+  gameCard:{width:"31.7%",minWidth:205,maxWidth:340,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E5E4E9",borderRadius:13,overflow:"hidden",marginBottom:3},gameCardCompact:{width:"100%",maxWidth:"100%"},
   gameArt:{height:148,alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden"},artGlow:{position:"absolute",width:140,height:140,borderRadius:80,backgroundColor:"#FFFFFF",opacity:.22,right:-40,top:-54},
   gameVerified:{position:"absolute",left:9,bottom:8,flexDirection:"row",alignItems:"center",gap:4,backgroundColor:"#FFFFFFE8",borderRadius:7,paddingHorizontal:7,paddingVertical:4},gameVerifiedText:{color:"#55505F",fontSize:8,fontWeight:"900"},demoTag:{position:"absolute",right:9,top:9,backgroundColor:"#FFFFFFE8",paddingHorizontal:7,paddingVertical:4,borderRadius:6},demoTagText:{color:"#6F6878",fontSize:8,fontWeight:"900"},
   gameInfo:{padding:11},gameTitle:{color:"#2D2934",fontSize:12,fontWeight:"900"},gameDescription:{color:"#898490",fontSize:9,lineHeight:14,minHeight:28,marginTop:4},
