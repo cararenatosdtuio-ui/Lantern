@@ -52,10 +52,12 @@ function fillAvatar(group:THREE.Group,rig:"R6"|"R15"){
     mesh.name=part.name;mesh.position.set(...part.pos as [number,number,number]);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
   }
 }
-\nexport default function WorldRuntime({ objects, avatarRig="R6" }: Props) {
+
+export default function WorldRuntime({ objects, avatarRig="R6" }: Props) {
   const host = useRef<any>(null);
   const latest = useRef(objects);
   latest.current = objects;
+  const playerRef = useRef<THREE.Group | null>(null);
 
   useEffect(() => {
     const el = host.current as HTMLElement | null;
@@ -113,6 +115,7 @@ function fillAvatar(group:THREE.Group,rig:"R6"|"R15"){
     player.position.set(spawnPoint?.x ?? 0, 0.95, spawnPoint?.z ?? 0);
     playerRef.current=player;
     camera.position.set((spawnPoint?.x ?? 0) + 8, 8, (spawnPoint?.z ?? 0) + 11);
+    playerRef.current = player;
     scene.add(player);
 
     const makeWorld = () => {
@@ -246,7 +249,8 @@ function fillAvatar(group:THREE.Group,rig:"R6"|"R15"){
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clearKeys);
-      controls.dispose();\n      playerRef.current=null;
+      controls.dispose();
+      playerRef.current = null;
       scene.traverse((node) => {
         const mesh = node as THREE.Mesh;
         mesh.geometry?.dispose();
@@ -258,6 +262,10 @@ function fillAvatar(group:THREE.Group,rig:"R6"|"R15"){
       if (renderer.domElement.parentElement === el) el.removeChild(renderer.domElement);
     };
   }, []);
+
+  useEffect(() => {
+    if (playerRef.current) fillAvatar(playerRef.current, avatarRig);
+  }, [avatarRig]);
 
   return <View ref={(node: any) => { host.current = node; }} style={{ flex: 1, minHeight: 390, backgroundColor: "#10101b", borderRadius: 12, overflow: "hidden" }} />;
 }
