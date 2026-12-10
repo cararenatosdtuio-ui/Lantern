@@ -102,7 +102,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
   app.get("/api/v1/wallet/topups", auth, async (req, res) => {
     if (!pool) return unavailable(res);
     const result = await pool.query(
-      "SELECT id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,status,created_at,paid_at FROM coin_topup_orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",
+      "SELECT id,package_code,amount_krw,coins,base_coins,bonus_coins,purchase_channel,payment_provider,payment_method,receipt_url,status,created_at,paid_at FROM coin_topup_orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",
       [userId(req)]
     );
     return res.json({ items: result.rows.map((row: any) => ({ ...row, amount_krw: Number(row.amount_krw), coins: Number(row.coins) })) });
