@@ -22,7 +22,6 @@
     "web": {
       "bundler": "metro",
       "name": "LANTERN",
-      "output": "static",
       "description": "LANTERN - Create, play and connect in worlds made by creators."
     },
     "plugins": [
