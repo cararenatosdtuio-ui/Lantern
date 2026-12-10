@@ -1,4 +1,5 @@
 import express from "express";
+import { readdir, readFile } from "node:fs/promises";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -236,7 +237,39 @@ async function bootstrapDeveloperAccount() {
   const passwordHash = await bcrypt.hash(password, 12);
   await pool.query("INSERT INTO users(username,email,password_hash,role) VALUES($1,$2,$3,'developer')", [username,email,passwordHash]);
 }
-app.listen(port,"0.0.0.0",()=>console.log(`LANTERN API listening on :${port}`));
-void bootstrapDeveloperAccount().catch((error) => {
-  console.error("LANTERN developer bootstrap failed:", error instanceof Error ? error.message : "UNKNOWN_ERROR");
+async function runMigrations(database: Pool) {
+  await database.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    filename TEXT PRIMARY KEY,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  const directory = new URL("../migrations/", import.meta.url);
+  const files = (await readdir(directory)).filter(name => /^\\d+_.+\\.sql$/.test(name)).sort();
+  for (const filename of files) {
+    const alreadyApplied = await database.query("SELECT 1 FROM schema_migrations WHERE filename=$1", [filename]);
+    if (alreadyApplied.rowCount) continue;
+    const sql = await readFile(new URL(filename, directory), "utf8");
+    const client = await database.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(sql);
+      await client.query("INSERT INTO schema_migrations(filename) VALUES($1)", [filename]);
+      await client.query("COMMIT");
+      console.log("Applied database migration:", filename);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}
+
+async function startServer() {
+  if (pool) await runMigrations(pool);
+  await bootstrapDeveloperAccount();
+  app.listen(port,"0.0.0.0",()=>console.log(`LANTERN API listening on :${port}`));
+}
+void startServer().catch(error => {
+  console.error("LANTERN API startup failed:", error instanceof Error ? error.message : "UNKNOWN_ERROR");
+  process.exit(1);
 });
