@@ -272,7 +272,7 @@ app.get("/api/v1/users/search", auth, async (req, res) => {
   const q = String(req.query.q || "").trim().slice(0, 24);
   if (q.length < 2) return res.status(400).json({ error: "SEARCH_TOO_SHORT" });
   const r = await pool.query(
-    `SELECT u.id,u.username,u.display_name
+    `SELECT u.id,u.username,u.display_name,u.verified_at
      FROM users u
      WHERE u.id<>$1 AND u.username ILIKE '%'||$2||'%'
        AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
@@ -302,7 +302,7 @@ app.get("/api/v1/friends", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
   const r = await pool.query(
     `SELECT fr.id,fr.sender_id,fr.receiver_id,fr.status,fr.created_at,
-      u.id AS user_id,u.username,u.display_name
+      u.id AS user_id,u.username,u.display_name,u.verified_at
      FROM friend_requests fr
      JOIN users u ON u.id=CASE WHEN fr.sender_id=$1 THEN fr.receiver_id ELSE fr.sender_id END
      WHERE (fr.sender_id=$1 OR fr.receiver_id=$1) AND fr.status IN ('pending','accepted')
