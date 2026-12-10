@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "LANTERN",
+    "slug": "lantern-platform",
+    "scheme": "lantern",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.lantern.platform" },
+    "android": { "package": "com.lantern.platform", "adaptiveIcon": { "backgroundColor": "#090810" } },
+    "web": { "bundler": "metro", "name": "LANTERN" },
+    "plugins": ["expo-router"]
+  }
+}
