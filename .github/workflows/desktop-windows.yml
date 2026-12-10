@@ -33,6 +33,9 @@ jobs:
           if (!(Test-Path $binary)) {
             throw "electron-builder app-builder.exe is missing after installing optional platform binaries: $binary"
           }
+          Get-Item $binary | Format-List FullName,Length,LastWriteTime
+          & $binary --version
+          if ($LASTEXITCODE -ne 0) { throw "app-builder.exe could not execute (exit $LASTEXITCODE)" }
       - name: Build Windows x64 installer
         run: npm run dist:win --workspace lantern-desktop
       - uses: actions/upload-artifact@v4
