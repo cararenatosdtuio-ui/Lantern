@@ -434,17 +434,27 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
     if(!parsed.success) return res.status(400).json({error:"INVALID_SESSION"});
     const world=await pool.query("SELECT id,owner_id,group_id FROM worlds WHERE id=$1 AND status='published'",[req.params.id]);
     if(!world.rowCount) return res.status(404).json({error:"WORLD_NOT_FOUND"});
+    const userId=uid(req);
     await tx(pool,async client=>{
       await client.query("DELETE FROM world_presence WHERE world_id=$1 AND last_seen<NOW()-INTERVAL '90 seconds'",[req.params.id]);
-      await client.query("INSERT INTO world_presence(world_id,session_key,last_seen) VALUES($1,$2,NOW()) ON CONFLICT(world_id,session_key) DO UPDATE SET last_seen=NOW()",[req.params.id,parsed.data.sessionKey]);
+      await client.query(
+        "INSERT INTO world_presence(world_id,user_id,session_key,last_seen) VALUES($1,$2,$3,NOW()) ON CONFLICT (world_id,user_id) WHERE user_id IS NOT NULL DO UPDATE SET session_key=EXCLUDED.session_key,last_seen=NOW()",
+        [req.params.id,userId,parsed.data.sessionKey]
+      );
     });
-    const count=await pool.query("SELECT COUNT(*)::int AS count FROM world_presence WHERE world_id=$1 AND last_seen>=NOW()-INTERVAL '90 seconds'",[req.params.id]);
+    const count=await pool.query(
+      "SELECT COUNT(DISTINCT user_id)::int AS count FROM world_presence WHERE world_id=$1 AND user_id IS NOT NULL AND last_seen>=NOW()-INTERVAL '90 seconds'",
+      [req.params.id]
+    );
     const players=Number(count.rows[0].count);
     if(players>=10000){
       if(world.rows[0].group_id) await pool.query("UPDATE lantern_groups SET verified_at=COALESCE(verified_at,NOW()) WHERE id=$1",[world.rows[0].group_id]);
       else await pool.query("UPDATE users SET verified_at=COALESCE(verified_at,NOW()) WHERE id=$1",[world.rows[0].owner_id]);
     }
-    return res.json({concurrentPlayers:players,verified:players>=10000});
+    const badge=world.rows[0].group_id
+      ? await pool.query("SELECT verified_at FROM lantern_groups WHERE id=$1",[world.rows[0].group_id])
+      : await pool.query("SELECT verified_at FROM users WHERE id=$1",[world.rows[0].owner_id]);
+    return res.json({concurrentPlayers:players,verified:Boolean(badge.rows[0]?.verified_at)});
   });
   app.get("/api/v1/users/:id/profile", async (req,res) => {
     if(!pool) return db(res);
