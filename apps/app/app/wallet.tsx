@@ -85,9 +85,8 @@ export default function WalletScreen() {
         const data = await request("/api/v1/wallet/toss-orders", "POST", { packageCode: code });
         setPendingToss(data);
       } catch (paymentError: any) {
-        if (paymentError.message !== "TOSS_PAYMENTS_NOT_CONFIGURED") throw paymentError;
-        const manual = await request("/api/v1/wallet/site-topups", "POST", { packageCode: code });
-        setPending(manual);
+        if (paymentError.message === "TOSS_PAYMENTS_NOT_CONFIGURED") throw new Error("토스페이먼츠 연동이 아직 활성화되지 않았어요. 운영자가 Toss Client Key와 Secret Key를 등록해야 카드·계좌이체·가상계좌 등 결제수단을 사용할 수 있습니다.");
+        throw paymentError;
       }
       await refresh();
     } catch (e: any) { setError(e.message || "충전 주문을 만들지 못했어요."); }
