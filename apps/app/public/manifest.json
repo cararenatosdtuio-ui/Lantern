@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "LANTERN — 너의 세계를 시작해",
+  "short_name": "LANTERN",
+  "description": "Create, play and connect in creator-made worlds.",
+  "lang": "ko-KR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#090810",
+  "theme_color": "#090810",
+  "categories": ["games", "entertainment", "social"],
+  "icons": [
+    {
+      "src": "/lantern-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Studio", "short_name": "Studio", "url": "/studio", "icons": [{ "src": "/lantern-icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "마켓", "short_name": "마켓", "url": "/market", "icons": [{ "src": "/lantern-icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+  ]
+}
