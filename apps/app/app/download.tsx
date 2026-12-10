@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -7,6 +7,14 @@ const WINDOWS_DOWNLOAD = "https://github.com/cararenatosdtuio-ui/Lantern/release
 const ANDROID_DOWNLOAD = "https://github.com/cararenatosdtuio-ui/Lantern/releases/download/beta-latest/app-debug.apk";
 const IOS_STATUS = "https://github.com/cararenatosdtuio-ui/Lantern";
 const HOME = "https://lantern-platform.onrender.com";
+
+function openDirectDownload(url: string) {
+  if (Platform.OS === "web") {
+    window.location.assign(url);
+    return;
+  }
+  void Linking.openURL(url);
+}
 
 type CardProps = {
   title: string;
@@ -72,7 +80,7 @@ export default function DownloadScreen() {
           icon="logo-windows"
           accent="#76BFFF"
           action="Windows 설치 파일 받기"
-          onPress={() => Linking.openURL(WINDOWS_DOWNLOAD)}
+          onPress={() => openDirectDownload(WINDOWS_DOWNLOAD)}
         />
 
         <PlatformCard
@@ -83,7 +91,7 @@ export default function DownloadScreen() {
           icon="logo-android"
           accent="#8BE2A2"
           action="Android APK 받기"
-          onPress={() => Linking.openURL(ANDROID_DOWNLOAD)}
+          onPress={() => openDirectDownload(ANDROID_DOWNLOAD)}
         />
 
         <PlatformCard
@@ -112,8 +120,7 @@ export default function DownloadScreen() {
         <View style={s.help}>
           <Ionicons name="information-circle-outline" size={17} color="#BBA1D7" />
           <Text style={s.helpText}>
-            설치 파일 버튼을 누르면 GitHub 빌드 결과 페이지가 열립니다. 페이지의 Artifacts 영역에서 ZIP 파일을 내려받으세요.
-            APK 아티팩트는 2026년 12월 24일까지 보관됩니다.
+            설치 파일 버튼을 누르면 파일 다운로드가 바로 시작됩니다. 파일이 열리지 않으면 브라우저의 다운로드 차단 여부를 확인하세요.
           </Text>
         </View>
         <Text style={s.footer}>LANTERN BETA · WINDOWS & ANDROID TEST BUILDS</Text>
