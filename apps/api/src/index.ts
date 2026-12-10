@@ -112,7 +112,8 @@ app.get("/api/v1/games", async (req, res) => {
   const genre = typeof req.query.genre === "string" ? req.query.genre.toUpperCase() : "";
   if (genre && !allowedGenres.includes(genre)) return res.status(400).json({ error: "INVALID_GENRE" });
   const result = await pool.query(
-    `SELECT w.id,w.title,w.description,w.genre,w.created_at,w.verified_at,u.username AS creator
+    `SELECT w.id,w.title,w.description,w.genre,w.created_at,w.verified_at,
+       u.username AS creator,u.verified_at AS creator_verified_at
      FROM worlds w JOIN users u ON u.id=w.owner_id
      WHERE w.visibility='public' AND w.status='published'
        AND ($1='' OR w.title ILIKE '%'||$1||'%' OR w.description ILIKE '%'||$1||'%')
