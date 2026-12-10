@@ -35,6 +35,7 @@ export default function WorldRuntime({ objects }: Props) {
     renderer.domElement.style.cssText = "width:100%;height:100%;display:block;outline:none;touch-action:none";
     el.appendChild(renderer.domElement);
 
+    const spawnPoint = latest.current.find((item) => item.type === "Spawn");
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.enablePan = false;
@@ -68,7 +69,6 @@ export default function WorldRuntime({ objects }: Props) {
       new THREE.CapsuleGeometry(0.38, 0.78, 5, 10),
       new THREE.MeshStandardMaterial({ color: "#c9a6ff", roughness: 0.48, emissive: "#49316c", emissiveIntensity: 0.28 })
     );
-    const spawnPoint = latest.current.find((item) => item.type === "Spawn");
     player.position.set(spawnPoint?.x ?? 0, 0.95, spawnPoint?.z ?? 0);
     camera.position.set((spawnPoint?.x ?? 0) + 8, 8, (spawnPoint?.z ?? 0) + 11);
     player.castShadow = true;
