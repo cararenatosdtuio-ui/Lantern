@@ -17,7 +17,7 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const { width } = useWindowDimensions();
   const compact = width < 650;
-  function openTab(t: string) { if (t === "Studio") { router.push("/studio"); return; } setTab(t); }
+  function openTab(t: string) { if (t === "Studio") { router.push("/studio"); return; } if (t === "Community") { router.push("/community"); return; } setTab(t); }
   const visible = games.filter(g => g.title.toLowerCase().includes(query.toLowerCase()) || g.genre.toLowerCase().includes(query.toLowerCase()));
   return <SafeAreaView style={s.safe}>
     <View style={s.header}>
@@ -42,7 +42,7 @@ export default function Home() {
       <View style={s.creator}><Text style={s.eyebrow}>MADE BY YOU</Text><Text style={s.creatorTitle}>Have an idea for a world?</Text><Text style={s.sub}>LANTERN Studio is where your imagination becomes playable.</Text><Pressable style={s.primary} onPress={() => router.push("/studio")}><Text style={s.primaryText}>Explore Studio ↗</Text></Pressable></View>
       <Text style={s.footer}>LANTERN  ·  CREATE YOUR OWN WORLD.</Text>
     </ScrollView>
-    {compact && <View style={s.bottom}>{tabs.map(t => <Pressable key={t} onPress={() => setTab(t)}><Text style={[s.bottomText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
+    {compact && <View style={s.bottom}>{tabs.map(t => <Pressable key={t} onPress={() => openTab(t)}><Text style={[s.bottomText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
   </SafeAreaView>;
 }
 const s = StyleSheet.create({
