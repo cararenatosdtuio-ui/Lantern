@@ -103,6 +103,7 @@ export default function WorldRuntime({ objects }: Props) {
         });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(item.x, item.y + (isSpawn ? 0.1 : 0), item.z);
+        mesh.scale.set(Math.max(0.1,item.sx),Math.max(0.1,item.sy),Math.max(0.1,item.sz));
         mesh.rotation.set(item.rx ?? 0, item.ry ?? 0, item.rz ?? 0);
         if (item.type === "Plane") mesh.rotation.x += -Math.PI / 2;
         mesh.castShadow = true;

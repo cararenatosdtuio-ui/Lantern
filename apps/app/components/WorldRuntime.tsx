@@ -1,41 +1,146 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import React,{useCallback,useEffect,useRef,useState} from "react";
+import {Pressable,Text,View} from "react-native";
+import {GLView} from "expo-gl";
+import * as THREE from "three";
 
-export type RuntimeObject = {
-  id: string; type: "Block" | "Spawn" | "Light"; name: string;
-  x: number; y: number; z: number; sx: number; sy: number; sz: number; rx?:number; ry?:number; rz?:number; color: string;
+export type RuntimeObject={
+  id:string;type:"Block"|"Sphere"|"Cylinder"|"Cone"|"Wedge"|"Plane"|"Spawn"|"Light";name:string;
+  x:number;y:number;z:number;sx:number;sy:number;sz:number;color:string;
+  rx?:number;ry?:number;rz?:number;roughness?:number;metalness?:number;opacity?:number;
 };
-type Props = { objects: RuntimeObject[] };
+type Props={objects:RuntimeObject[]};
+type RuntimeScene={
+  gl:any;renderer:THREE.WebGLRenderer;scene:THREE.Scene;camera:THREE.PerspectiveCamera;
+  world:THREE.Group;player:THREE.Group;frame:number;
+};
+const geometryFor=(item:RuntimeObject):THREE.BufferGeometry=>{
+  switch(item.type){
+    case "Sphere":case "Light":return new THREE.SphereGeometry(.5,24,18);
+    case "Cylinder":return new THREE.CylinderGeometry(.5,.5,1,24);
+    case "Cone":return new THREE.ConeGeometry(.58,1,24);
+    case "Wedge":return new THREE.ConeGeometry(.62,1,4);
+    case "Plane":return new THREE.PlaneGeometry(1,1);
+    case "Spawn":return new THREE.CylinderGeometry(.5,.5,.12,24);
+    default:return new THREE.BoxGeometry(1,1,1);
+  }
+};
+function clearGroup(group:THREE.Group){
+  while(group.children.length){
+    const child=group.children[0];group.remove(child);
+    child.traverse(node=>{
+      const mesh=node as THREE.Mesh;mesh.geometry?.dispose();
+      const material=mesh.material;
+      if(Array.isArray(material))material.forEach(part=>part.dispose());
+      else material?.dispose();
+    });
+  }
+}
+function fillWorld(state:RuntimeScene,objects:RuntimeObject[]){
+  clearGroup(state.world);
+  for(const item of objects){
+    const mesh=new THREE.Mesh(geometryFor(item),new THREE.MeshStandardMaterial({
+      color:item.color,roughness:item.roughness??.64,metalness:item.metalness??.05,
+      transparent:(item.opacity??1)<1,opacity:item.opacity??1,
+      emissive:item.type==="Light"?item.color:"#000000",emissiveIntensity:item.type==="Light"?.45:0,
+      side:item.type==="Plane"?THREE.DoubleSide:THREE.FrontSide
+    }));
+    mesh.position.set(item.x,item.y+(item.type==="Spawn"?.1:0),item.z);
+    mesh.scale.set(Math.max(.1,item.sx),Math.max(.1,item.sy),Math.max(.1,item.sz));
+    mesh.rotation.set(item.rx??0,item.ry??0,item.rz??0);
+    if(item.type==="Plane")mesh.rotation.x-=Math.PI/2;
+    mesh.castShadow=true;mesh.receiveShadow=true;state.world.add(mesh);
+    if(item.type==="Light"){
+      const lamp=new THREE.PointLight(item.color,12,14);lamp.position.copy(mesh.position);state.world.add(lamp);
+    }
+  }
+}
+function makeNewbie(){
+  const player=new THREE.Group();
+  const material=(color:string)=>new THREE.MeshStandardMaterial({color,roughness:.72});
+  const parts=[
+    {size:[.72,.82,.38],pos:[0,1.05,0],color:"#3478C9"},
+    {size:[.48,.48,.42],pos:[0,1.72,0],color:"#F4D24D"},
+    {size:[.2,.78,.28],pos:[-.46,1.05,0],color:"#F4D24D"},
+    {size:[.2,.78,.28],pos:[.46,1.05,0],color:"#F4D24D"},
+    {size:[.27,.72,.32],pos:[-.19,.32,0],color:"#31965B"},
+    {size:[.27,.72,.32],pos:[.19,.32,0],color:"#31965B"}
+  ];
+  for(const p of parts){
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(...p.size as [number,number,number]),material(p.color));
+    mesh.position.set(...p.pos as [number,number,number]);mesh.castShadow=true;mesh.receiveShadow=true;player.add(mesh);
+  }
+  return player;
+}
 
-export default function WorldRuntime({ objects }: Props) {
-  const [player, setPlayer] = useState({ x: 0, z: 0 });
-  useEffect(() => { const spawn = objects.find((item) => item.type === "Spawn"); if (spawn) setPlayer({ x: spawn.x, z: spawn.z }); }, [objects]);
-  const move = (dx: number, dz: number) => setPlayer((p) => ({
-    x: Math.max(-30, Math.min(30, p.x + dx)),
-    z: Math.max(-30, Math.min(30, p.z + dz))
-  }));
-  const markers = useMemo(() => objects.map((item) => ({
-    ...item,
-    left: Math.max(3, Math.min(88, 48 + item.x * 1.25)),
-    top: Math.max(3, Math.min(82, 45 + item.z * 1.25))
-  })), [objects]);
-  return <View style={{ backgroundColor: "#10101b", borderRadius: 12, padding: 14 }}>
-    <Text style={{ color: "#DCC8FF", fontWeight: "900", marginBottom: 8 }}>LANTERN WORLD · MOBILE PREVIEW</Text>
-    <Text style={{ color: "#9A91A8", fontSize: 11, marginBottom: 12 }}>화면의 방향 버튼으로 월드 안을 이동해 보세요.</Text>
-    <View style={{ height: 310, borderRadius: 10, backgroundColor: "#242236", borderWidth: 1, borderColor: "#514466", overflow: "hidden", position: "relative" }}>
-      {Array.from({ length: 8 }).map((_, i) => <View key={i} style={{ position: "absolute", left: 0, right: 0, top: (i + 1) * 34, height: 1, backgroundColor: "#65577E", opacity: 0.24 }} />)}
-      {Array.from({ length: 8 }).map((_, i) => <View key={"v" + i} style={{ position: "absolute", top: 0, bottom: 0, left: (i + 1) * 36, width: 1, backgroundColor: "#65577E", opacity: 0.24 }} />)}
-      {markers.map((item) => <View key={item.id} style={{ position: "absolute", left: (item.left + "%") as `${number}%`, top: (item.top + "%") as `${number}%`, width: item.type === "Block" ? 22 : 14, height: item.type === "Block" ? 22 : 14, borderRadius: item.type === "Light" ? 99 : 4, backgroundColor: item.color, borderWidth: 1, borderColor: "#FFFFFF88" }} />)}
-      <View style={{ position: "absolute", left: (Math.max(3, Math.min(88, 48 + player.x * 1.25)) + "%") as `${number}%`, top: (Math.max(3, Math.min(82, 45 + player.z * 1.25)) + "%") as `${number}%`, width: 20, height: 20, borderRadius: 99, backgroundColor: "#E8D7FF", borderWidth: 3, borderColor: "#8C63C4" }} />
+export default function WorldRuntime({objects}:Props){
+  const runtime=useRef<RuntimeScene|null>(null);
+  const latest=useRef(objects);latest.current=objects;
+  const [position,setPosition]=useState({x:0,z:0});
+  const [ready,setReady]=useState(false);
+
+  const onContextCreate=useCallback((gl:any)=>{
+    const canvas={width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,clientWidth:gl.drawingBufferWidth,clientHeight:gl.drawingBufferHeight,style:{},addEventListener:()=>{},removeEventListener:()=>{},getContext:()=>gl};
+    const renderer=new THREE.WebGLRenderer({canvas:canvas as unknown as HTMLCanvasElement,context:gl as unknown as WebGLRenderingContext,antialias:true});
+    renderer.setPixelRatio(1);renderer.setSize(gl.drawingBufferWidth,gl.drawingBufferHeight,false);renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;
+    const scene=new THREE.Scene();scene.background=new THREE.Color("#11101D");scene.fog=new THREE.Fog("#11101D",55,150);
+    const camera=new THREE.PerspectiveCamera(62,gl.drawingBufferWidth/Math.max(gl.drawingBufferHeight,1),.1,350);
+    const state:RuntimeScene={gl,renderer,scene,camera,world:new THREE.Group(),player:makeNewbie(),frame:0};
+    scene.add(new THREE.HemisphereLight(0xE2D8FF,0x282238,1.8));
+    const sun=new THREE.DirectionalLight(0xFFFFFF,2.1);sun.position.set(10,20,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:"#252236",roughness:.94}));
+    floor.rotation.x=-Math.PI/2;floor.position.y=-.06;floor.receiveShadow=true;scene.add(floor);
+    const grid=new THREE.GridHelper(100,100,"#675A83","#393246");grid.position.y=-.045;scene.add(grid);
+    scene.add(state.world);scene.add(state.player);
+    const spawn=latest.current.find(item=>item.type==="Spawn");
+    const start={x:spawn?.x??0,z:spawn?.z??0};setPosition(start);
+    state.player.position.set(start.x,0,start.z);
+    camera.position.set(start.x+8,8,start.z+11);camera.lookAt(start.x,1,start.z);
+    fillWorld(state,latest.current);runtime.current=state;setReady(true);
+    const draw=()=>{state.frame=requestAnimationFrame(draw);renderer.render(scene,camera);gl.endFrameEXP?.();};draw();
+  },[]);
+
+  useEffect(()=>{if(runtime.current)fillWorld(runtime.current,objects);},[objects]);
+  useEffect(()=>()=>{const state=runtime.current;if(!state)return;cancelAnimationFrame(state.frame);state.renderer.dispose();state.scene.traverse(node=>{const mesh=node as THREE.Mesh;mesh.geometry?.dispose();const material=mesh.material;if(Array.isArray(material))material.forEach(part=>part.dispose());else material?.dispose();});runtime.current=null;},[]);
+
+  const move=(dx:number,dz:number)=>{
+    const state=runtime.current;if(!state)return;
+    setPosition(current=>{
+      let x=THREE.MathUtils.clamp(current.x+dx,-70,70),z=THREE.MathUtils.clamp(current.z+dz,-70,70);
+      for(const item of latest.current){
+        if(item.type!=="Block")continue;
+        const overlapsX=Math.abs(x-item.x)<Math.max(.1,item.sx)/2+.42;
+        const overlapsZ=Math.abs(z-item.z)<Math.max(.1,item.sz)/2+.42;
+        const overlapsY=1.0>item.y-item.sy/2&&0<item.y+item.sy/2;
+        if(overlapsX&&overlapsZ&&overlapsY){x=current.x;z=current.z;break;}
+      }
+      const shiftX=x-current.x,shiftZ=z-current.z;
+      state.player.position.set(x,0,z);
+      state.camera.position.x+=shiftX;state.camera.position.z+=shiftZ;state.camera.lookAt(x,1,z);
+      return {x,z};
+    });
+  };
+
+  return <View style={{backgroundColor:"#10101B",borderRadius:12,padding:12,minHeight:430}}>
+    <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:9}}>
+      <Text style={{color:"#DCC8FF",fontWeight:"900",fontSize:11}}>LANTERN 3D WORLD</Text>
+      <Text style={{color:"#8D83A0",fontSize:9}}>{ready?"실시간 3D":"3D 로딩 중"}</Text>
     </View>
-    <View style={{ alignItems: "center", gap: 6, marginTop: 16 }}>
-      <Pressable onPress={() => move(0, -2)} style={{ width: 54, height: 42, alignItems: "center", justifyContent: "center", backgroundColor: "#342744", borderRadius: 9 }}><Text style={{ color: "#EFE4FF", fontSize: 19 }}>↑</Text></Pressable>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Pressable onPress={() => move(-2, 0)} style={{ width: 54, height: 42, alignItems: "center", justifyContent: "center", backgroundColor: "#342744", borderRadius: 9 }}><Text style={{ color: "#EFE4FF", fontSize: 19 }}>←</Text></Pressable>
-        <Pressable onPress={() => move(0, 2)} style={{ width: 54, height: 42, alignItems: "center", justifyContent: "center", backgroundColor: "#342744", borderRadius: 9 }}><Text style={{ color: "#EFE4FF", fontSize: 19 }}>↓</Text></Pressable>
-        <Pressable onPress={() => move(2, 0)} style={{ width: 54, height: 42, alignItems: "center", justifyContent: "center", backgroundColor: "#342744", borderRadius: 9 }}><Text style={{ color: "#EFE4FF", fontSize: 19 }}>→</Text></Pressable>
+    <View style={{height:320,borderRadius:10,overflow:"hidden",backgroundColor:"#11101D"}}>
+      <GLView style={{flex:1}} onContextCreate={onContextCreate}/>
+    </View>
+    <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:12}}>
+      <Text style={{color:"#9A91A8",fontSize:10}}>방향 패드로 뉴비 캐릭터를 이동하세요.</Text>
+      <Text style={{color:"#BFA6E7",fontSize:9}}>X {position.x.toFixed(1)} · Z {position.z.toFixed(1)}</Text>
+    </View>
+    <View style={{alignItems:"center",gap:6,marginTop:10}}>
+      <Pressable onPress={()=>move(0,-2)} style={controlStyle}><Text style={controlText}>↑</Text></Pressable>
+      <View style={{flexDirection:"row",gap:8}}>
+        <Pressable onPress={()=>move(-2,0)} style={controlStyle}><Text style={controlText}>←</Text></Pressable>
+        <Pressable onPress={()=>move(0,2)} style={controlStyle}><Text style={controlText}>↓</Text></Pressable>
+        <Pressable onPress={()=>move(2,0)} style={controlStyle}><Text style={controlText}>→</Text></Pressable>
       </View>
-      <Text style={{ color: "#968AA7", fontSize: 10 }}>위치 X {player.x} · Z {player.z}</Text>
     </View>
   </View>;
 }
+const controlStyle={width:54,height:42,alignItems:"center" as const,justifyContent:"center" as const,backgroundColor:"#342744",borderWidth:1,borderColor:"#5B4774",borderRadius:9};
+const controlText={color:"#EFE4FF",fontSize:19,fontWeight:"900" as const};
