@@ -104,6 +104,7 @@ export default function Home() {
         <Pressable style={s.topLinkActive}><Text style={s.topLinkActiveText}>둘러보기</Text></Pressable>
         <Pressable onPress={()=>go("/studio")}><Text style={s.topLink}>제작 스튜디오</Text></Pressable>
         <Pressable onPress={()=>go("/community")}><Text style={s.topLink}>커뮤니티</Text></Pressable>
+        <Pressable onPress={()=>go("/friends")}><Text style={s.topLink}>친구</Text></Pressable>
         <Pressable onPress={()=>go("/market")}><Text style={s.topLink}>마켓</Text></Pressable>
         <Pressable onPress={()=>go("/avatar")}><Text style={s.topLink}>아바타</Text></Pressable>
         <Pressable onPress={()=>go("/wallet")}><Text style={s.topLink}>LC 지갑</Text></Pressable>
@@ -126,6 +127,7 @@ export default function Home() {
         <Text style={s.sideLabel}>CREATE</Text>
         <Pressable style={s.sideItem} onPress={()=>go("/studio")}><Ionicons name="cube-outline" size={19} color="#92889F"/><Text style={s.sideText}>Studio 열기</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/community")}><Ionicons name="chatbubbles-outline" size={19} color="#92889F"/><Text style={s.sideText}>크리에이터</Text></Pressable>
+        <Pressable style={s.sideItem} onPress={()=>go("/friends")}><Ionicons name="people-outline" size={19} color="#92889F"/><Text style={s.sideText}>친구</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/market")}><Ionicons name="storefront-outline" size={19} color="#92889F"/><Text style={s.sideText}>크리에이터 마켓</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/avatar")}><Ionicons name="person-circle-outline" size={19} color="#92889F"/><Text style={s.sideText}>아바타 스튜디오</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/wallet")}><Ionicons name="wallet-outline" size={19} color="#92889F"/><Text style={s.sideText}>LC 지갑</Text></Pressable>
@@ -200,6 +202,7 @@ export default function Home() {
       <Pressable style={s.mobileNavItem}><Ionicons name="compass" size={21} color="#D5BCFF"/><Text style={s.mobileActive}>둘러보기</Text></Pressable>
       <Pressable style={s.mobileNavItem} onPress={()=>go("/studio")}><Ionicons name="cube-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>만들기</Text></Pressable>
       <Pressable style={s.mobileNavItem} onPress={()=>go("/community")}><Ionicons name="people-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>커뮤니티</Text></Pressable>
+      <Pressable style={s.mobileNavItem} onPress={()=>go("/friends")}><Ionicons name="person-add-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>친구</Text></Pressable>
       <Pressable style={s.mobileNavItem} onPress={()=>go("/market")}><Ionicons name="storefront-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>마켓</Text></Pressable>
       <Pressable style={s.mobileNavItem} onPress={()=>go("/download")}><Ionicons name="download-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>앱</Text></Pressable>
     </View>}
