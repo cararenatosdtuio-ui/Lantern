@@ -1,90 +1,224 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback,useEffect,useMemo,useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator,Alert,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View,useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import StudioViewport, { type SceneObject as ViewportObject, type TransformMode } from "../components/StudioViewport";
+import StudioViewport,{type SceneObject as ViewportObject,type TransformMode} from "../components/StudioViewport";
+import WorldRuntime,{type RuntimeObject} from "../components/WorldRuntime";
 
-const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
-type PrimitiveType = "Block" | "Sphere" | "Cylinder" | "Cone" | "Wedge" | "Plane" | "Spawn" | "Light";
-type SceneObject = { id: string; type: PrimitiveType; name: string; x: number; y: number; z: number; sx: number; sy: number; sz: number; rx:number; ry:number; rz:number; color: string; roughness?:number; metalness?:number; opacity?:number };
-type World = { id: string; title: string; description: string; genre: string; visibility: "public" | "private"; status: string };
-type Revision = { id:string; version:number; label:string; created_at:string };
-const palette: {name:PrimitiveType;color:string}[] = [
-  {name:"Block",color:"#8B72C8"},{name:"Sphere",color:"#5C9FE8"},{name:"Cylinder",color:"#56B88A"},
-  {name:"Cone",color:"#E8A45B"},{name:"Wedge",color:"#D77F9A"},{name:"Plane",color:"#8B9AAB"},
-  {name:"Spawn",color:"#56B88A"},{name:"Light",color:"#E8C66A"}
+const API=process.env.EXPO_PUBLIC_API_URL||"https://lantern-api-tir3.onrender.com";
+type PrimitiveType="Baseplate"|"Block"|"Sphere"|"Cylinder"|"Cone"|"Wedge"|"Plane"|"Spawn"|"Light";
+type SceneObject={id:string;type:PrimitiveType;name:string;x:number;y:number;z:number;sx:number;sy:number;sz:number;rx:number;ry:number;rz:number;color:string;roughness?:number;metalness?:number;opacity?:number};
+type World={id:string;title:string;description:string;genre:string;visibility:"public"|"private";status:string};
+type Revision={id:string;version:number;label:string;created_at:string};
+const insertTools:{name:PrimitiveType;label:string;icon:string;color:string}[]=[
+ {name:"Block",label:"블록",icon:"▰",color:"#8B72C8"},{name:"Sphere",label:"구체",icon:"●",color:"#5C9FE8"},
+ {name:"Cylinder",label:"원기둥",icon:"▮",color:"#56B88A"},{name:"Cone",label:"원뿔",icon:"▲",color:"#E8A45B"},
+ {name:"Wedge",label:"쐐기",icon:"◢",color:"#D77F9A"},{name:"Plane",label:"평면",icon:"▱",color:"#8B9AAB"},
+ {name:"Spawn",label:"스폰",icon:"⌖",color:"#56B88A"},{name:"Light",label:"조명",icon:"☼",color:"#E8C66A"}
 ];
-const materialPresets = [
-  {name:"무광",roughness:0.92,metalness:0,opacity:1},
-  {name:"금속",roughness:0.24,metalness:0.86,opacity:1},
-  {name:"유리",roughness:0.08,metalness:0.05,opacity:0.42}
-] as const;
-const colorChoices = ["#8B72C8","#5C9FE8","#56B88A","#E8A45B","#D77F9A","#E8C66A","#F2F0F6","#303746","#E45A5A","#4D3F31"];
-const makeObject = (type: SceneObject["type"], n: number): SceneObject => ({
-  id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), type, name: type+" "+n,
-  x:0, y:type==="Block"?1:type==="Plane"?0.02:type==="Spawn"?0.08:0.5, z:0,
-  sx:type==="Block"||type==="Plane"?4:2, sy:type==="Block"?2:1, sz:type==="Block"||type==="Plane"?4:2,
-  rx:0, ry:0, rz:0,
-  color: palette.find(p=>p.name===type)?.color || "#8B72C8",
-  roughness:0.58,metalness:0.08,opacity:1
-});
-
-export default function StudioScreen() {
-  useEffect(() => {
-    if (Platform.OS !== "web" || typeof document === "undefined") return;
-    document.title = "LANTERN Studio";
-    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link); }
-    link.type = "image/svg+xml";
-    link.href = "/studio-icon.svg";
-  }, []);
-  const router = useRouter();
-  const { width } = useWindowDimensions();
-  const compact = width < 760;
-  const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [token,setToken]=useState("");
-  const [projects,setProjects]=useState<World[]>([]); const [world,setWorld]=useState<World|null>(null);
-  const [objects,setObjects]=useState<SceneObject[]>([]); const [selected,setSelected]=useState<string|null>(null); const [revisions,setRevisions]=useState<Revision[]>([]); const [mode,setMode]=useState<TransformMode>("translate");
-  const [title,setTitle]=useState("나의 첫 번째 월드"); const [description,setDescription]=useState("LANTERN Studio에서 만든 나만의 세계");
-  const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [saved,setSaved]=useState(false);
-  useEffect(()=>{let active=true;AsyncStorage.getItem("lantern.auth.token").then(async savedToken=>{if(!active||!savedToken)return;setToken(savedToken);const r=await fetch(API+"/api/v1/worlds/mine",{headers:{Authorization:"Bearer "+savedToken}});const d=await r.json();if(!r.ok)throw new Error(d.message||d.error||"프로젝트를 불러오지 못했어요.");if(active)setProjects(d.items||[]);}).catch(e=>{if(active)setError(e.message||"계정 정보를 불러오지 못했어요.");});return()=>{active=false;};},[]);
-  const request=useCallback(async(path:string,method="GET",body?:unknown)=>{
-    const r=await fetch(API+path,{method,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
-    const data=await r.json(); if(!r.ok) throw new Error(data.message||data.error||"요청에 실패했어요."); return data;
-  },[token]);
-  async function signIn(){setBusy(true);setError("");try{const d=await request("/api/v1/auth/login","POST",{email,password});setToken(d.token);await AsyncStorage.setItem("lantern.auth.token",d.token);if(d.user)await AsyncStorage.setItem("lantern.auth.user",JSON.stringify(d.user));const r=await fetch(API+"/api/v1/worlds/mine",{headers:{Authorization:"Bearer "+d.token}});const p=await r.json();if(!r.ok)throw new Error(p.error||"프로젝트를 불러오지 못했어요.");setProjects(p.items||[]);}catch(e:any){setError(e.message||"로그인에 실패했어요.");}finally{setBusy(false);}}
-  async function reloadProjects(t=token){const r=await fetch(API+"/api/v1/worlds/mine",{headers:{Authorization:"Bearer "+t}});const d=await r.json();if(!r.ok)throw new Error(d.error||"목록을 불러오지 못했어요.");setProjects(d.items||[]);}
-  async function createProject(){setBusy(true);setError("");try{const d=await request("/api/v1/worlds","POST",{title,description,genre:"ADVENTURE",visibility:"private"});const w=d.world as World;setProjects(p=>[w,...p]);setWorld(w);setObjects([]);setSaved(false);}catch(e:any){setError(e.message||"프로젝트를 만들지 못했어요.");}finally{setBusy(false);}}
-  async function openProject(w:World){setBusy(true);setError("");try{const d=await request("/api/v1/worlds/"+w.id+"/build");setWorld(w);setTitle(w.title);setDescription(w.description||"");setObjects((d.scene?.objects||[]).map((o:SceneObject)=>({...o,rx:o.rx??0,ry:o.ry??0,rz:o.rz??0})));setSelected(null);const history=await request("/api/v1/worlds/"+w.id+"/revisions");setRevisions(history.items||[]);setSaved(true);}catch(e:any){setError(e.message||"프로젝트를 열지 못했어요.");}finally{setBusy(false);}}
-  async function save(){if(!world)return;setBusy(true);setError("");try{const d=await request("/api/v1/worlds/"+world.id+"/revisions","POST",{label:"Studio 저장",scene:{version:1,objects}});setRevisions(p=>[d.revision,...p].slice(0,50));setSaved(true);Alert.alert("버전 저장 완료","이전 저장본을 유지한 채 새 버전으로 저장했어요.");}catch(e:any){setError(e.message||"저장에 실패했어요.");}finally{setBusy(false);}}
-  async function restoreRevision(revision:Revision){if(!world)return;setBusy(true);setError("");try{await request("/api/v1/worlds/"+world.id+"/revisions/"+revision.id+"/restore","POST",{});const d=await request("/api/v1/worlds/"+world.id+"/build");setObjects((d.scene?.objects||[]).map((o:SceneObject)=>({...o,rx:o.rx??0,ry:o.ry??0,rz:o.rz??0})));const history=await request("/api/v1/worlds/"+world.id+"/revisions");setRevisions(history.items||[]);setSaved(true);Alert.alert("복원 완료","선택한 버전의 씬을 복원했어요. 기존 버전은 보존됩니다.");}catch(e:any){setError(e.message||"버전을 복원하지 못했어요.");}finally{setBusy(false);}}
-  async function publish(){if(!world)return;if(objects.length===0){setError("공개하기 전에 월드에 오브젝트를 하나 이상 추가해 주세요.");return;}setBusy(true);setError("");try{const snapshot=await request("/api/v1/worlds/"+world.id+"/revisions","POST",{label:"공개 버전",scene:{version:1,objects}});setRevisions(p=>[snapshot.revision,...p].slice(0,50));await request("/api/v1/worlds/"+world.id,"PATCH",{title,description,visibility:"public"});await request("/api/v1/worlds/"+world.id+"/publish","POST",{});const next={...world,title,description,visibility:"public" as const,status:"published"};setWorld(next);setProjects(p=>p.map(x=>x.id===world.id?next:x));setSaved(true);Alert.alert("게시 완료","현재 씬을 버전으로 저장한 뒤 공개 월드 목록에 게시했어요.");}catch(e:any){setError(e.message||"게시할 수 없어요.");}finally{setBusy(false);}}
-  function add(type:SceneObject["type"]){const item=makeObject(type,objects.length+1);setObjects(p=>[...p,item]);setSelected(item.id);setSaved(false);}
-  function update(patch:Partial<SceneObject>){setObjects(p=>p.map(o=>o.id===selected?{...o,...patch}:o));setSaved(false);}
-  const applyTransform=useCallback((id:string,patch:Partial<SceneObject>)=>{setObjects(p=>p.map(o=>o.id===id?{...o,...patch}:o));setSaved(false);},[]);
-  const active=objects.find(o=>o.id===selected);
-  return <SafeAreaView style={s.safe}>
-    <View style={s.header}><Pressable onPress={()=>world?setWorld(null):router.back()}><Text style={s.back}>‹ {world?"프로젝트":"돌아가기"}</Text></Pressable><View style={{flexDirection:"row",alignItems:"center",gap:8}}><View style={{width:30,height:30,borderRadius:9,backgroundColor:"#38264E",borderWidth:1,borderColor:"#8864B0",alignItems:"center",justifyContent:"center"}}><Text style={{color:"#E8D6FF",fontSize:17,fontWeight:"900"}}>✦</Text></View><Text style={s.brand}>LANTERN <Text style={s.brandAccent}>STUDIO</Text></Text></View><Text style={s.headerNote}>BETA</Text></View>
-    <ScrollView contentContainerStyle={s.content}>
-      <Text style={s.kicker}>CREATE YOUR OWN WORLD</Text><Text style={s.heading}>{world?"월드 편집기":"나의 제작 공간"}</Text><Text style={s.sub}>아이디어를 만들고, 저장하고, LANTERN에 공개하세요.</Text>
-      {!token?<View style={s.panel}><Text style={s.panelTitle}>LANTERN 계정 로그인</Text><Text style={s.hint}>프로젝트를 계정에 저장하려면 로그인해 주세요.</Text><TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="이메일 또는 사용자 이름" placeholderTextColor="#777" autoCapitalize="none" keyboardType="default"/><TextInput style={s.input} value={password} onChangeText={setPassword} placeholder="비밀번호" placeholderTextColor="#777" secureTextEntry/><Pressable style={s.primary} onPress={signIn} disabled={busy}><Text style={s.primaryText}>{busy?"로그인 중...":"로그인하고 Studio 시작"}</Text></Pressable></View>:!world?<><View style={s.panel}><Text style={s.panelTitle}>새 프로젝트 만들기</Text><TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="게임 이름" placeholderTextColor="#777" maxLength={60}/><TextInput style={[s.input,s.multiline]} value={description} onChangeText={setDescription} placeholder="게임 설명" placeholderTextColor="#777" multiline maxLength={2000}/><Pressable style={s.primary} onPress={createProject} disabled={busy||title.trim().length<3}><Text style={s.primaryText}>＋ 새 월드 생성</Text></Pressable></View><View style={s.panel}><View style={s.row}><Text style={s.panelTitle}>내 프로젝트</Text><Pressable onPress={()=>reloadProjects()}><Text style={s.action}>새로고침 ↻</Text></Pressable></View>{projects.length===0?<Text style={s.hint}>아직 프로젝트가 없어요. 첫 월드를 만들어 보세요!</Text>:projects.map(p=><Pressable key={p.id} style={s.project} onPress={()=>openProject(p)}><View style={{flex:1}}><Text style={s.projectTitle}>{p.title}</Text><Text style={s.hint}>{p.genre} · {p.status==="published"?"공개됨":"비공개 초안"}</Text></View><Text style={s.action}>열기 ›</Text></Pressable>)}</View></>:<>
-        <View style={[s.toolbar,{flexDirection:compact?"column":"row"}]}><View style={{flex:1}}><Text style={s.projectTitle}>{world.title}</Text><Text style={s.hint}>{objects.length}개 오브젝트 · {saved?"저장됨":"저장되지 않음"}</Text></View><View style={s.row}><Pressable style={s.secondary} onPress={save} disabled={busy}><Text style={s.secondaryText}>저장</Text></Pressable><Pressable style={s.primarySmall} onPress={publish} disabled={busy}><Text style={s.primaryText}>공개 게시</Text></Pressable></View></View>
-        {revisions.length>0&&<View style={s.panel}><View style={s.row}><Text style={s.panelTitle}>저장 버전 기록</Text><Text style={s.hint}>{revisions.length}개 보관</Text></View>{revisions.slice(0,8).map(r=><View key={r.id} style={s.project}><View style={{flex:1}}><Text style={s.projectTitle}>버전 {r.version} · {r.label||"저장본"}</Text><Text style={s.hint}>{new Date(r.created_at).toLocaleString()}</Text></View><Pressable onPress={()=>restoreRevision(r)}><Text style={s.action}>복원</Text></Pressable></View>)}</View>}
-        <View style={[s.editor,{flexDirection:compact?"column":"row"}]}><View style={[s.panel,s.tools,{width:compact?"100%":190}]}><Text style={s.panelTitle}>오브젝트 추가</Text>{palette.map(p=><Pressable key={p.name} style={s.tool} onPress={()=>add(p.name)}><View style={[s.swatch,{backgroundColor:p.color}]}/><Text style={s.toolText}>＋ {p.name}</Text></Pressable>)}<Text style={[s.panelTitle,{marginTop:20}]}>씬 오브젝트</Text>{objects.map(o=><Pressable key={o.id} style={[s.objectRow,selected===o.id&&s.objectSelected]} onPress={()=>setSelected(o.id)}><Text style={s.toolText}>{o.type} · {o.name}</Text></Pressable>)}</View>
-        <View style={[s.viewport,{flex:1,minHeight:compact?420:600}]}>
-          <View style={s.row}><Text style={s.viewportLabel}>3D WORLD EDITOR · ORBIT / SELECT</Text><Text style={s.hint}>{objects.length} OBJECTS</Text></View>
-          <View style={s.modeBar}>{(["translate","rotate","scale"] as TransformMode[]).map(m=><Pressable key={m} onPress={()=>setMode(m)} style={[s.modeButton,mode===m&&s.modeButtonActive]}><Text style={[s.modeText,mode===m&&s.modeTextActive]}>{m==="translate"?"이동":m==="rotate"?"회전":"크기"}</Text></Pressable>)}</View>
-          <StudioViewport objects={objects as ViewportObject[]} selected={selected} onSelect={setSelected} mode={mode} onTransform={applyTransform}/>
-          <Text style={s.hint}>기즈모를 드래그해 오브젝트를 직접 이동·회전·확대/축소하세요. 빈 공간 드래그로 화면을 회전합니다.</Text>
-        </View>
-        <View style={[s.panel,s.properties,{width:compact?"100%":230}]}><Text style={s.panelTitle}>속성</Text>{active?<><View style={s.row}><Text style={s.hint}>{active.name}</Text><Pressable onPress={()=>{const copy={...active,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:active.name+" 복사",x:active.x+2,z:active.z+2};setObjects(p=>[...p,copy]);setSelected(copy.id);setSaved(false);}}><Text style={s.action}>복제</Text></Pressable></View>
-          <Text style={s.fieldLabel}>색상</Text><View style={s.colorChoices}>{colorChoices.map(color=><Pressable key={color} accessibilityLabel={"색상 "+color} onPress={()=>update({color})} style={[s.colorChoice,{backgroundColor:color},active.color===color&&s.colorChoiceActive]}/>)}</View>
-          <Text style={s.fieldLabel}>표면 재질</Text><View style={s.materialChoices}>{materialPresets.map(p=><Pressable key={p.name} style={[s.materialChoice,(active.roughness??0.58)===p.roughness&&s.materialChoiceActive]} onPress={()=>update({roughness:p.roughness,metalness:p.metalness,opacity:p.opacity})}><Text style={s.materialChoiceText}>{p.name}</Text></Pressable>)}</View>
-          {(["x","y","z","sx","sy","sz","rx","ry","rz"] as const).map(k=><View key={k} style={s.prop}><Text style={s.propLabel}>{({x:"위치 X",y:"위치 Y",z:"위치 Z",sx:"크기 X",sy:"크기 Y",sz:"크기 Z",rx:"회전 X",ry:"회전 Y",rz:"회전 Z"} as any)[k]}</Text><View style={s.stepper}><Pressable onPress={()=>update({[k]:active[k]-1})}><Text style={s.step}>−</Text></Pressable><Text style={s.propValue}>{["rx","ry","rz"].includes(k)?Math.round(active[k]*180/Math.PI)+"°":active[k]}</Text><Pressable onPress={()=>update({[k]:active[k]+1})}><Text style={s.step}>＋</Text></Pressable></View></View>)}<Pressable onPress={()=>{setObjects(p=>p.filter(o=>o.id!==active.id));setSelected(null);setSaved(false);}}><Text style={s.delete}>오브젝트 삭제</Text></Pressable></>:<Text style={s.hint}>편집할 오브젝트를 선택하세요.</Text>}</View></View>
-      </>}
-      {!!error&&<Text style={s.error}>{error}</Text>}{busy&&<ActivityIndicator color="#B98AFF" style={{margin:12}}/>}
-      <Text style={s.foot}>LANTERN STUDIO · 프로젝트 데이터는 로그인한 계정에 저장됩니다.</Text>
-    </ScrollView>
-  </SafeAreaView>;
+const colorChoices=["#8B72C8","#5C9FE8","#56B88A","#E8A45B","#D77F9A","#E8C66A","#F2F0F6","#303746","#E45A5A","#4D3F31"];
+const materials=[{name:"무광",roughness:.92,metalness:0,opacity:1},{name:"금속",roughness:.24,metalness:.86,opacity:1},{name:"유리",roughness:.08,metalness:.05,opacity:.42}];
+const makeId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const starterScene=():SceneObject[]=>[
+ {id:"lantern-baseplate",type:"Baseplate",name:"Baseplate",x:0,y:-.5,z:0,sx:512,sy:1,sz:512,rx:0,ry:0,rz:0,color:"#607D91",roughness:.9,metalness:0,opacity:1},
+ {id:"lantern-spawn",type:"Spawn",name:"SpawnLocation",x:0,y:.12,z:0,sx:6,sy:.24,sz:6,rx:0,ry:0,rz:0,color:"#45D39A",roughness:.65,metalness:.05,opacity:1},
+ {id:"lantern-world-light",type:"Light",name:"WorldLight",x:8,y:18,z:6,sx:1,sy:1,sz:1,rx:0,ry:0,rz:0,color:"#FFE6B5",roughness:.3,metalness:0,opacity:1}
+];
+function makeObject(type:PrimitiveType,n:number):SceneObject{
+ const tool=insertTools.find(item=>item.name===type);
+ return {id:makeId(),type,name:type==="Spawn"?"SpawnLocation":(tool?.label||type)+" "+n,
+  x:0,y:type==="Block"?1:type==="Spawn"?.12:type==="Plane"?.02:.5,z:0,
+  sx:type==="Block"||type==="Plane"?4:type==="Spawn"?6:2,
+  sy:type==="Block"?2:type==="Spawn"?.24:1,
+  sz:type==="Block"||type==="Plane"?4:type==="Spawn"?6:2,
+  rx:0,ry:0,rz:0,color:tool?.color||"#8B72C8",roughness:.58,metalness:.08,opacity:1};
 }
-const s=StyleSheet.create({safe:{flex:1,backgroundColor:"#090810"},header:{height:64,paddingHorizontal:18,borderBottomWidth:1,borderColor:"#282235",flexDirection:"row",alignItems:"center",justifyContent:"space-between"},back:{color:"#BDA0F4",fontWeight:"700"},brand:{color:"#F8F5FF",fontWeight:"900",letterSpacing:2},brandAccent:{color:"#B98AFF"},headerNote:{color:"#B98AFF",fontSize:10,fontWeight:"900"},content:{width:"100%",maxWidth:1200,alignSelf:"center",padding:20,paddingBottom:60},kicker:{color:"#B98AFF",fontSize:10,fontWeight:"900",letterSpacing:3,marginTop:12},heading:{color:"#FFF",fontSize:34,fontWeight:"900",marginTop:8},sub:{color:"#A49BAF",marginTop:8,marginBottom:24},panel:{backgroundColor:"#15111F",borderWidth:1,borderColor:"#30253F",borderRadius:16,padding:18,marginBottom:16},panelTitle:{color:"#F5F0FF",fontSize:16,fontWeight:"900",marginBottom:12},hint:{color:"#8F879C",fontSize:12,lineHeight:19},input:{backgroundColor:"#0C0A12",borderWidth:1,borderColor:"#3A3048",borderRadius:10,padding:13,color:"#FFF",marginTop:10},multiline:{minHeight:75,textAlignVertical:"top"},primary:{backgroundColor:"#A77BEA",padding:14,borderRadius:10,alignItems:"center",marginTop:14},primarySmall:{backgroundColor:"#A77BEA",paddingHorizontal:16,paddingVertical:11,borderRadius:9,justifyContent:"center"},primaryText:{color:"#170F23",fontWeight:"900"},secondary:{borderWidth:1,borderColor:"#695184",paddingHorizontal:18,paddingVertical:10,borderRadius:9,justifyContent:"center"},secondaryText:{color:"#E6D7FF",fontWeight:"800"},row:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:10},project:{flexDirection:"row",alignItems:"center",paddingVertical:14,borderTopWidth:1,borderColor:"#30283B"},projectTitle:{color:"#FFF",fontSize:16,fontWeight:"900"},action:{color:"#C49BFF",fontWeight:"800"},toolbar:{backgroundColor:"#15111F",borderRadius:14,padding:14,marginBottom:14,alignItems:"center",gap:12},editor:{gap:12,alignItems:"stretch"},tools:{marginBottom:0},properties:{marginBottom:0},tool:{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:10},swatch:{width:18,height:18,borderRadius:5},toolText:{color:"#D9D0E7",fontSize:12,fontWeight:"700"},objectRow:{padding:9,borderRadius:8,marginTop:4},objectSelected:{backgroundColor:"#34264A"},viewport:{backgroundColor:"#100D19",borderWidth:1,borderColor:"#382B4A",borderRadius:14,padding:12,overflow:"hidden"},viewportLabel:{color:"#9B8BAF",fontSize:9,fontWeight:"900",letterSpacing:2},sky:{flex:1,minHeight:210,marginTop:10,borderRadius:10,backgroundColor:"#17182A",overflow:"hidden",position:"relative"},horizon:{position:"absolute",height:1,backgroundColor:"#7663A0",opacity:.4,left:0,right:0,top:"65%"},cube:{position:"absolute",borderWidth:2,borderRadius:5,opacity:.95},fieldLabel:{color:"#C9B7DF",fontSize:10,fontWeight:"900",marginTop:16,marginBottom:8},colorChoices:{flexDirection:"row",flexWrap:"wrap",gap:8},colorChoice:{width:25,height:25,borderRadius:7,borderWidth:1,borderColor:"#FFFFFF33"},colorChoiceActive:{borderWidth:3,borderColor:"#F4E9FF"},materialChoices:{flexDirection:"row",flexWrap:"wrap",gap:6},materialChoice:{paddingHorizontal:9,paddingVertical:7,borderRadius:7,borderWidth:1,borderColor:"#41324F",backgroundColor:"#211A2B"},materialChoiceActive:{borderColor:"#B98AFF",backgroundColor:"#3A2A4E"},materialChoiceText:{color:"#D9C8EB",fontSize:9,fontWeight:"800"},prop:{paddingVertical:10,borderBottomWidth:1,borderColor:"#30283B"},propLabel:{color:"#9D94AA",fontSize:10,marginBottom:6},stepper:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},step:{color:"#C9A9FF",fontSize:19,fontWeight:"900",paddingHorizontal:10},propValue:{color:"#FFF",fontWeight:"800"},delete:{color:"#FF8585",fontSize:12,fontWeight:"800",marginTop:18},error:{color:"#FF8B8B",marginTop:12},modeBar:{flexDirection:"row",gap:7,marginVertical:10},modeButton:{paddingHorizontal:15,paddingVertical:8,borderRadius:8,backgroundColor:"#211A2B",borderWidth:1,borderColor:"#41324F"},modeButtonActive:{backgroundColor:"#4A3562",borderColor:"#B98AFF"},modeText:{color:"#A99BB9",fontSize:10,fontWeight:"800"},modeTextActive:{color:"#F1E4FF"},foot:{color:"#625B70",fontSize:10,textAlign:"center",marginTop:28}});
+
+export default function StudioScreen(){
+ useEffect(()=>{
+  if(Platform.OS!=="web"||typeof document==="undefined")return;
+  document.title="LANTERN Studio";
+  let link=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if(!link){link=document.createElement("link");link.rel="icon";document.head.appendChild(link);}
+  link.type="image/svg+xml";link.href="/studio-icon.svg";
+ },[]);
+ const router=useRouter();const {width}=useWindowDimensions();const compact=width<920;
+ const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [token,setToken]=useState("");
+ const [projects,setProjects]=useState<World[]>([]);const [world,setWorld]=useState<World|null>(null);
+ const [objects,setObjects]=useState<SceneObject[]>([]);const [selected,setSelected]=useState<string|null>(null);
+ const [revisions,setRevisions]=useState<Revision[]>([]);const [mode,setMode]=useState<TransformMode>("translate");
+ const [title,setTitle]=useState("나의 첫 번째 월드");const [description,setDescription]=useState("LANTERN Studio에서 만든 나만의 세계");
+ const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [saved,setSaved]=useState(false);
+ const [preview,setPreview]=useState(false);const [showHistory,setShowHistory]=useState(false);
+
+ useEffect(()=>{let active=true;AsyncStorage.getItem("lantern.auth.token").then(async savedToken=>{
+  if(!active||!savedToken)return;setToken(savedToken);
+  const response=await fetch(API+"/api/v1/worlds/mine",{headers:{Authorization:"Bearer "+savedToken}});
+  const data=await response.json();if(!response.ok)throw new Error(data.message||data.error||"프로젝트를 불러오지 못했어요.");
+  if(active)setProjects(data.items||[]);
+ }).catch(e=>{if(active)setError(e.message||"계정 정보를 불러오지 못했어요.");});
+ return()=>{active=false;};},[]);
+ const request=useCallback(async(path:string,method="GET",body?:unknown,authToken=token)=>{
+  const response=await fetch(API+path,{method,headers:{"Content-Type":"application/json",...(authToken?{Authorization:"Bearer "+authToken}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const data=await response.json();if(!response.ok)throw new Error(data.message||data.error||"요청에 실패했어요.");return data;
+ },[token]);
+ async function loadProjects(authToken=token){const data=await request("/api/v1/worlds/mine","GET",undefined,authToken);setProjects(data.items||[]);}
+ async function signIn(){
+  setBusy(true);setError("");
+  try{const data=await request("/api/v1/auth/login","POST",{email:email.trim(),password},"");
+   await AsyncStorage.setItem("lantern.auth.token",data.token);
+   if(data.user)await AsyncStorage.setItem("lantern.auth.user",JSON.stringify(data.user));
+   setToken(data.token);await loadProjects(data.token);
+  }catch(e:any){setError(e.message||"로그인에 실패했어요.");}finally{setBusy(false);}
+ }
+ async function createProject(){
+  if(title.trim().length<3){setError("게임 이름을 3자 이상 입력해 주세요.");return;}
+  setBusy(true);setError("");
+  try{const data=await request("/api/v1/worlds","POST",{title:title.trim(),description,genre:"ADVENTURE",visibility:"private"});
+   const created=data.world as World;setProjects(items=>[created,...items]);setWorld(created);
+   setObjects(starterScene());setSelected("lantern-baseplate");setRevisions([]);setPreview(false);setSaved(true);
+  }catch(e:any){setError(e.message||"프로젝트를 만들지 못했어요.");}finally{setBusy(false);}
+ }
+ async function openProject(item:World){
+  setBusy(true);setError("");
+  try{const data=await request("/api/v1/worlds/"+item.id+"/build");
+   const loaded=(data.scene?.objects||[]).map((o:SceneObject)=>({...o,rx:o.rx??0,ry:o.ry??0,rz:o.rz??0,roughness:o.roughness??.58,metalness:o.metalness??.08,opacity:o.opacity??1}));
+   const scene=loaded.length?loaded:starterScene();
+   setWorld(item);setTitle(item.title);setDescription(item.description||"");setObjects(scene);setSelected(scene[0]?.id||null);setPreview(false);setSaved(loaded.length>0);
+   const history=await request("/api/v1/worlds/"+item.id+"/revisions");setRevisions(history.items||[]);
+  }catch(e:any){setError(e.message||"프로젝트를 열지 못했어요.");}finally{setBusy(false);}
+ }
+ async function save(){
+  if(!world)return;setBusy(true);setError("");
+  try{const data=await request("/api/v1/worlds/"+world.id+"/revisions","POST",{label:"Studio 저장",scene:{version:1,objects}});
+   setRevisions(items=>[data.revision,...items].slice(0,50));setSaved(true);Alert.alert("저장 완료","현재 3D 월드를 새 버전으로 저장했어요.");
+  }catch(e:any){setError(e.message||"저장에 실패했어요.");}finally{setBusy(false);}
+ }
+ async function publish(){
+  if(!world)return;if(!objects.some(item=>item.type==="Baseplate")){setError("월드 바닥이 없어요. 베이스플레이트를 추가해 주세요.");return;}
+  setBusy(true);setError("");
+  try{const snapshot=await request("/api/v1/worlds/"+world.id+"/revisions","POST",{label:"공개 버전",scene:{version:1,objects}});
+   setRevisions(items=>[snapshot.revision,...items].slice(0,50));
+   await request("/api/v1/worlds/"+world.id,"PATCH",{title,description,visibility:"public"});
+   await request("/api/v1/worlds/"+world.id+"/publish","POST",{});
+   const next={...world,title,description,visibility:"public" as const,status:"published"};
+   setWorld(next);setProjects(items=>items.map(item=>item.id===world.id?next:item));setSaved(true);setPreview(false);
+   Alert.alert("게시 완료","베이스플레이트와 현재 씬을 저장하고 월드를 공개했어요.");
+  }catch(e:any){setError(e.message||"게시할 수 없어요.");}finally{setBusy(false);}
+ }
+ function add(type:PrimitiveType){
+  if(type==="Baseplate"){const existing=objects.find(item=>item.type==="Baseplate");if(existing){setSelected(existing.id);return;}}
+  const item=makeObject(type,objects.length+1);setObjects(items=>[...items,item]);setSelected(item.id);setSaved(false);setPreview(false);
+ }
+ function update(patch:Partial<SceneObject>){if(!selected)return;setObjects(items=>items.map(item=>item.id===selected?{...item,...patch}:item));setSaved(false);}
+ const active=objects.find(item=>item.id===selected);
+ function duplicate(){
+  if(!active)return;const copy={...active,id:makeId(),name:active.name+" 복사",x:active.x+4,z:active.z+4};
+  setObjects(items=>[...items,copy]);setSelected(copy.id);setSaved(false);
+ }
+ function removeSelected(){
+  if(!active)return;if(active.type==="Baseplate"){setError("기본 베이스플레이트는 삭제할 수 없어요.");return;}
+  setObjects(items=>items.filter(item=>item.id!==active.id));setSelected(null);setSaved(false);
+ }
+ const applyTransform=useCallback((id:string,patch:Partial<SceneObject>)=>{
+  setObjects(items=>items.map(item=>item.id===id?{...item,...patch}:item));setSaved(false);
+ },[]);
+ const sortedObjects=useMemo(()=>[...objects].sort((a,b)=>(a.type==="Baseplate"?-1:b.type==="Baseplate"?1:a.name.localeCompare(b.name))),[objects]);
+ const action=(label:string,onPress:()=>void,primary=false,disabled=false)=><Pressable onPress={onPress} disabled={disabled||busy} style={[s.actionButton,primary&&s.actionPrimary,(disabled||busy)&&s.disabled]}><Text style={[s.actionText,primary&&s.actionPrimaryText]}>{label}</Text></Pressable>;
+
+ return <SafeAreaView style={s.safe}>
+  <View style={s.appHeader}>
+   <Pressable onPress={()=>world?setWorld(null):router.back()} style={s.brandArea}>
+    <View style={s.brandMark}><Text style={s.brandMarkText}>✦</Text></View>
+    <View><Text style={s.brand}>LANTERN STUDIO</Text><Text style={s.brandCaption}>WORLD CREATION</Text></View>
+   </Pressable>
+   <View style={s.headerRight}>
+    {world?<View style={s.saveState}><View style={[s.statusDot,{backgroundColor:saved?"#4FC78D":"#E9B45C"}]}/><Text style={s.saveStateText}>{saved?"저장됨":"저장 필요"}</Text></View>:<Text style={s.headerBeta}>CREATOR BETA</Text>}
+    <Pressable onPress={()=>router.replace("/" as never)} style={s.homeButton}><Text style={s.homeButtonText}>홈으로</Text></Pressable>
+   </View>
+  </View>
+  {!token?<ScrollView contentContainerStyle={s.loginWrap}>
+   <View style={s.loginCard}><Text style={s.eyebrow}>LANTERN CREATOR</Text><Text style={s.loginTitle}>나만의 3D 세계를 만들어 보세요.</Text>
+    <Text style={s.bodyText}>계정에 로그인하면 프로젝트를 저장하고 여러 기기에서 이어서 편집할 수 있어요.</Text>
+    <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="이메일 또는 사용자 이름" placeholderTextColor="#80768D" autoCapitalize="none"/>
+    <TextInput style={s.input} value={password} onChangeText={setPassword} placeholder="비밀번호" placeholderTextColor="#80768D" secureTextEntry onSubmitEditing={signIn}/>
+    {!!error&&<Text style={s.error}>{error}</Text>}
+    <Pressable onPress={signIn} disabled={busy} style={[s.bigPrimary,busy&&s.disabled]}><Text style={s.bigPrimaryText}>{busy?"로그인 중...":"로그인하고 Studio 열기"}</Text></Pressable>
+    <Pressable onPress={()=>router.push("/auth" as never)} style={s.authLink}><Text style={s.authLinkText}>계정이 없나요? 회원가입</Text></Pressable>
+   </View>
+  </ScrollView>:!world?<ScrollView contentContainerStyle={s.dashboard}>
+   <View style={s.dashboardIntro}><View><Text style={s.eyebrow}>YOUR CREATOR SPACE</Text><Text style={s.dashboardTitle}>제작 프로젝트</Text><Text style={s.bodyText}>새 프로젝트는 베이스플레이트와 스폰 지점이 준비된 상태로 시작합니다.</Text></View><View style={s.projectCount}><Text style={s.projectCountNumber}>{projects.length}</Text><Text style={s.projectCountLabel}>PROJECTS</Text></View></View>
+   <View style={s.dashboardGrid}>
+    <View style={s.createCard}><View style={s.createIcon}><Text style={s.createIconText}>＋</Text></View><Text style={s.cardHeading}>새로운 월드 만들기</Text><Text style={s.bodyText}>기본 베이스플레이트에서 시작하거나 직접 오브젝트를 배치하세요.</Text>
+     <Text style={s.fieldLabel}>월드 이름</Text><TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="나의 첫 번째 월드" placeholderTextColor="#80768D" maxLength={60}/>
+     <Text style={s.fieldLabel}>설명</Text><TextInput style={[s.input,s.multiline]} value={description} onChangeText={setDescription} placeholder="월드 설명" placeholderTextColor="#80768D" multiline maxLength={2000}/>
+     {!!error&&<Text style={s.error}>{error}</Text>}
+     <Pressable style={[s.bigPrimary,busy&&s.disabled]} onPress={createProject} disabled={busy||title.trim().length<3}><Text style={s.bigPrimaryText}>＋ Baseplate로 시작</Text></Pressable>
+    </View>
+    <View style={s.projectsCard}><View style={s.cardTop}><Text style={s.cardHeading}>내 프로젝트</Text><Pressable onPress={()=>loadProjects().catch(e=>setError(e.message))}><Text style={s.linkText}>새로고침 ↻</Text></Pressable></View>
+     {projects.length===0?<View style={s.emptyProjects}><Text style={s.emptyGlyph}>▱</Text><Text style={s.emptyTitle}>아직 프로젝트가 없어요.</Text><Text style={s.bodyText}>첫 월드를 만들면 여기에 표시됩니다.</Text></View>:projects.map(item=><Pressable key={item.id} onPress={()=>openProject(item)} style={s.projectRow}>
+      <View style={s.projectThumb}><Text style={s.projectThumbText}>▦</Text></View>
+      <View style={{flex:1}}><Text style={s.projectName}>{item.title}</Text><Text style={s.projectMeta}>{item.genre} · {item.status==="published"?"공개됨":"비공개 초안"}</Text></View><Text style={s.openLink}>열기 ›</Text>
+     </Pressable>)}
+    </View>
+   </View>
+  </ScrollView>:<>
+   <View style={s.projectBar}>
+    <View style={{flex:1,minWidth:120}}><TextInput style={s.projectNameInput} value={title} onChangeText={value=>{setTitle(value);setSaved(false);}}/><Text style={s.projectMeta}>{objects.length}개 오브젝트 · {world.status==="published"?"공개 월드":"비공개 초안"}</Text></View>
+    <View style={s.projectActions}>
+     {action(preview?"편집으로":"▶ 테스트",()=>setPreview(value=>!value))}
+     {action("저장",save)}
+     {action("게시",publish,true)}
+    </View>
+   </View>
+   <View style={[s.workspace,{flexDirection:compact?"column":"row"}]}>
+    <View style={[s.toolbox,{width:compact?"100%":210}]}>
+     <View style={s.panelHeader}><Text style={s.panelTitle}>도구상자</Text><Text style={s.panelHint}>INSERT</Text></View>
+     <View style={s.toolGrid}>{insertTools.map(item=><Pressable key={item.name} onPress={()=>add(item.name)} style={s.toolTile}><Text style={[s.toolGlyph,{color:item.color}]}>{item.icon}</Text><Text style={s.toolLabel}>{item.label}</Text></Pressable>)}</View>
+     <View style={s.panelDivider}/>
+     <View style={s.panelHeader}><Text style={s.panelTitle}>탐색기</Text><Text style={s.panelHint}>{objects.length}</Text></View>
+     <ScrollView style={s.explorerList} nestedScrollEnabled>{sortedObjects.map(item=><Pressable key={item.id} onPress={()=>{setSelected(item.id);setPreview(false);}} style={[s.explorerRow,selected===item.id&&s.explorerSelected]}>
+      <Text style={s.explorerIcon}>{item.type==="Baseplate"?"▱":item.type==="Spawn"?"⌖":item.type==="Light"?"☼":"◇"}</Text><Text numberOfLines={1} style={s.explorerName}>{item.name}</Text>
+     </Pressable>)}</ScrollView>
+    </View>
+    <View style={s.centerPanel}>
+     <View style={s.viewportHeader}><View><Text style={s.viewportTitle}>{preview?"월드 테스트":"3D 작업 공간"}</Text><Text style={s.panelHint}>{preview?"캐릭터 이동 · 카메라 회전":"드래그로 장면 회전 · 오브젝트 선택"}</Text></View>
+      {!preview&&<View style={s.transformTools}>{(["translate","rotate","scale"] as TransformMode[]).map(item=><Pressable key={item} onPress={()=>setMode(item)} style={[s.transformButton,mode===item&&s.transformActive]}><Text style={[s.transformLabel,mode===item&&s.transformLabelActive]}>{item==="translate"?"이동":item==="rotate"?"회전":"크기"}</Text></Pressable>)}</View>}
+     </View>
+     <View style={s.viewportWrap}>{preview?<WorldRuntime objects={objects as RuntimeObject[]}/>:<StudioViewport objects={objects as ViewportObject[]} selected={selected} onSelect={setSelected} mode={mode} onTransform={applyTransform}/>}</View>
+     <View style={s.viewportFooter}><Text style={s.panelHint}>LANTERN 3D EDITOR</Text><Text style={s.panelHint}>X / Y / Z · {preview?"PLAY MODE":mode.toUpperCase()}</Text></View>
+    </View>
+    <View style={[s.inspector,{width:compact?"100%":250}]}>
+     <View style={s.panelHeader}><Text style={s.panelTitle}>속성</Text>{active&&<Text style={s.panelHint}>{active.type.toUpperCase()}</Text>}</View>
+     {active?<ScrollView style={s.inspectorScroll} nestedScrollEnabled>
+      <Text style={s.fieldLabel}>이름</Text><TextInput value={active.name} onChangeText={name=>update({name})} style={s.input} placeholderTextColor="#80768D"/>
+      <Text style={s.fieldLabel}>색상</Text><View style={s.colorGrid}>{colorChoices.map(color=><Pressable key={color} onPress={()=>update({color})} style={[s.colorSwatch,{backgroundColor:color},active.color===color&&s.colorSelected]}/>)}</View>
+      <Text style={s.fieldLabel}>재질</Text><View style={s.materialList}>{materials.map(material=><Pressable key={material.name} onPress={()=>update({roughness:material.roughness,metalness:material.metalness,opacity:material.opacity})} style={[s.materialButton,(active.roughness??.58)===material.roughness&&s.materialSelected]}><Text style={s.materialText}>{material.name}</Text></Pressable>)}</View>
+      <Text style={s.sectionDivider}>변환</Text>
+      {(["x","y","z","sx","sy","sz","rx","ry","rz"] as const).map(key=><View key={key} style={s.propertyRow}>
+       <Text style={s.propertyLabel}>{({x:"위치 X",y:"위치 Y",z:"위치 Z",sx:"크기 X",sy:"크기 Y",sz:"크기 Z",rx:"회전 X",ry:"회전 Y",rz:"회전 Z"} as Record<string,string>)[key]}</Text>
+       <View style={s.stepper}><Pressable onPress={()=>update({[key]:active[key]-1})} style={s.stepButton}><Text style={s.stepText}>−</Text></Pressable><Text style={s.propertyValue}>{key[0]==="r"?(active[key]*180/Math.PI).toFixed(0)+"°":active[key].toFixed(1)}</Text><Pressable onPress={()=>update({[key]:active[key]+1})} style={s.stepButton}><Text style={s.stepText}>＋</Text></Pressable></View>
+      </View>)}
+      <View style={s.objectActions}><Pressable onPress={duplicate} style={s.smallButton}><Text style={s.smallButtonText}>복제</Text></Pressable><Pressable onPress={removeSelected} style={s.smallButton}><Text style={s.smallButtonText}>삭제</Text></Pressable></View>
+     </ScrollView>:<Text style={s.bodyText}>탐색기에서 오브젝트를 선택하면 속성을 편집할 수 있어요.</Text>}
+    </View>
+   </View>
+   <View style={s.bottomBar}><Pressable onPress={()=>setShowHistory(value=>!value)}><Text style={s.linkText}>버전 기록 {showHistory?"⌃":"⌄"}</Text></Pressable><Text style={s.panelHint}>{saved?"모든 변경 사항이 저장되었습니다.":"변경 사항을 저장하세요."}</Text><Text style={s.panelHint}>{world.status==="published"?"PUBLIC":"PRIVATE DRAFT"}</Text></View>
+   {showHistory&&<ScrollView horizontal style={s.historyPanel}>{revisions.length?revisions.slice(0,12).map(revision=><Pressable key={revision.id} style={s.historyItem} onPress={async()=>{
+    setBusy(true);setError("");try{await request("/api/v1/worlds/"+world.id+"/revisions/"+revision.id+"/restore","POST",{});const data=await request("/api/v1/worlds/"+world.id+"/build");const restored=data.scene?.objects||starterScene();setObjects(restored);setSelected(restored[0]?.id||null);const history=await request("/api/v1/worlds/"+world.id+"/revisions");setRevisions(history.items||[]);setSaved(true);Alert.alert("복원 완료","선택한 버전을 복원했어요.");}catch(e:any){setError(e.message||"복원하지 못했어요.");}finally{setBusy(false);}
+   }}><Text style={s.historyName}>버전 {revision.version}</Text><Text style={s.historyDate}>{new Date(revision.created_at).toLocaleDateString()}</Text></Pressable>):<Text style={s.bodyText}>아직 저장된 버전이 없습니다.</Text>}</ScrollView>}
+  </>}
+  {!!error&&<View style={s.errorBar}><Text style={s.error}>{error}</Text><Pressable onPress={()=>setError("")}><Text style={s.errorClose}>닫기</Text></Pressable></View>}
+  {busy&&<View pointerEvents="none" style={s.busyCover}><ActivityIndicator color="#D1B5F5"/><Text style={s.busyText}>처리 중...</Text></View>}
+ </SafeAreaView>;
+}
+
+const s=StyleSheet.create({
+ safe:{flex:1,backgroundColor:"#090810"},appHeader:{height:62,paddingHorizontal:16,backgroundColor:"#100D17",borderBottomWidth:1,borderColor:"#2A2235",flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
+ brandArea:{flexDirection:"row",alignItems:"center",gap:10},brandMark:{width:34,height:34,borderRadius:10,backgroundColor:"#38264E",borderWidth:1,borderColor:"#76579A",alignItems:"center",justifyContent:"center"},brandMarkText:{color:"#E7D6FF",fontSize:18,fontWeight:"900"},brand:{color:"#F7F1FF",fontSize:12,fontWeight:"900",letterSpacing:1.8},brandCaption:{color:"#8D7A9F",fontSize:7,letterSpacing:1.6,marginTop:3},headerRight:{flexDirection:"row",alignItems:"center",gap:12},headerBeta:{color:"#A98CCB",fontSize:9,fontWeight:"900",letterSpacing:1.2},saveState:{flexDirection:"row",alignItems:"center",gap:6},statusDot:{width:7,height:7,borderRadius:5},saveStateText:{color:"#B9ADC7",fontSize:9,fontWeight:"800"},homeButton:{paddingHorizontal:10,paddingVertical:8},homeButtonText:{color:"#C9A9F1",fontSize:9,fontWeight:"900"},
+ dashboard:{width:"100%",maxWidth:1180,alignSelf:"center",padding:22,paddingBottom:60},dashboardIntro:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:20,marginBottom:24},eyebrow:{color:"#B98AFF",fontSize:9,fontWeight:"900",letterSpacing:2},dashboardTitle:{color:"#F7F1FF",fontSize:30,fontWeight:"900",marginTop:7},bodyText:{color:"#9F95AA",fontSize:11,lineHeight:18,marginTop:7},projectCount:{minWidth:76,alignItems:"center",backgroundColor:"#171220",borderWidth:1,borderColor:"#332742",padding:12,borderRadius:12},projectCountNumber:{color:"#E5D4FA",fontSize:23,fontWeight:"900"},projectCountLabel:{color:"#857A92",fontSize:7,fontWeight:"900",letterSpacing:1},dashboardGrid:{flexDirection:"row",flexWrap:"wrap",gap:16,alignItems:"stretch"},createCard:{flexGrow:1,flexBasis:330,backgroundColor:"#15111F",borderWidth:1,borderColor:"#3A2C4B",borderRadius:16,padding:19},projectsCard:{flexGrow:1,flexBasis:400,backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:16,padding:19},createIcon:{width:38,height:38,borderRadius:12,backgroundColor:"#34264A",alignItems:"center",justifyContent:"center"},createIconText:{color:"#DCC7FA",fontSize:23,fontWeight:"500"},cardHeading:{color:"#F4EDFC",fontSize:15,fontWeight:"900"},fieldLabel:{color:"#C9B7DF",fontSize:9,fontWeight:"900",marginTop:16,marginBottom:6},input:{backgroundColor:"#0B0911",borderWidth:1,borderColor:"#3B304A",borderRadius:9,padding:12,color:"#F7F2FC",fontSize:11,marginTop:10},multiline:{minHeight:74,textAlignVertical:"top"},bigPrimary:{backgroundColor:"#A77BEA",padding:14,borderRadius:9,alignItems:"center",marginTop:16},bigPrimaryText:{color:"#1B1226",fontSize:11,fontWeight:"900"},cardTop:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:12},linkText:{color:"#C9A9F1",fontSize:10,fontWeight:"900"},emptyProjects:{alignItems:"center",justifyContent:"center",padding:28,borderWidth:1,borderColor:"#30263C",borderStyle:"dashed",borderRadius:12},emptyGlyph:{color:"#8F75B1",fontSize:32},emptyTitle:{color:"#E8DDF4",fontSize:12,fontWeight:"900",marginTop:8},projectRow:{flexDirection:"row",alignItems:"center",gap:11,paddingVertical:13,borderTopWidth:1,borderColor:"#2D2438"},projectThumb:{width:42,height:42,borderRadius:10,backgroundColor:"#2B2138",alignItems:"center",justifyContent:"center"},projectThumbText:{color:"#D3B7F1",fontSize:20},projectName:{color:"#F1EAF8",fontSize:11,fontWeight:"900"},projectMeta:{color:"#8E839B",fontSize:8,marginTop:4},openLink:{color:"#C9A9F1",fontSize:9,fontWeight:"900"},
+ loginWrap:{flexGrow:1,alignItems:"center",justifyContent:"center",padding:20},loginCard:{width:"100%",maxWidth:520,backgroundColor:"#15111F",borderWidth:1,borderColor:"#3A2C4B",borderRadius:18,padding:22},loginTitle:{color:"#F7F1FF",fontSize:24,fontWeight:"900",marginTop:9,marginBottom:4},authLink:{alignSelf:"center",padding:12},authLinkText:{color:"#C5A5EC",fontSize:10,fontWeight:"800"},
+ projectBar:{minHeight:72,paddingHorizontal:15,paddingVertical:10,backgroundColor:"#100D17",borderBottomWidth:1,borderColor:"#2A2235",flexDirection:"row",alignItems:"center",gap:14},projectNameInput:{color:"#F6F0FC",fontSize:14,fontWeight:"900",padding:0},projectActions:{flexDirection:"row",alignItems:"center",gap:7,flexWrap:"wrap"},actionButton:{backgroundColor:"#211A2B",borderWidth:1,borderColor:"#48365C",borderRadius:8,paddingHorizontal:13,paddingVertical:10,alignItems:"center",justifyContent:"center"},actionPrimary:{backgroundColor:"#A77BEA",borderColor:"#A77BEA"},actionText:{color:"#E0D2EF",fontSize:9,fontWeight:"900"},actionPrimaryText:{color:"#1D1428"},disabled:{opacity:.48},
+ workspace:{flex:1,minHeight:400,gap:1,backgroundColor:"#292232"},toolbox:{backgroundColor:"#120F19",borderRightWidth:1,borderColor:"#30263C",padding:12,minHeight:190},centerPanel:{flex:1,minWidth:0,backgroundColor:"#090810",padding:12},inspector:{backgroundColor:"#120F19",borderLeftWidth:1,borderColor:"#30263C",padding:12,minHeight:170},panelHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:11},panelTitle:{color:"#EBE2F5",fontSize:11,fontWeight:"900"},panelHint:{color:"#83788F",fontSize:8,fontWeight:"800"},toolGrid:{flexDirection:"row",flexWrap:"wrap",gap:6},toolTile:{width:"31%",minWidth:54,minHeight:54,alignItems:"center",justifyContent:"center",backgroundColor:"#1B1524",borderWidth:1,borderColor:"#332742",borderRadius:8,padding:5},toolGlyph:{fontSize:17,fontWeight:"900"},toolLabel:{color:"#B9AEC6",fontSize:8,fontWeight:"800",marginTop:4},panelDivider:{height:1,backgroundColor:"#30263C",marginVertical:13},explorerList:{maxHeight:compact?160:420},explorerRow:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:8,paddingVertical:8,borderRadius:6},explorerSelected:{backgroundColor:"#352747"},explorerIcon:{color:"#C8A9F1",fontSize:13,width:16,textAlign:"center"},explorerName:{color:"#C9C0D3",fontSize:9,flex:1},viewportHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:9,marginBottom:10},viewportTitle:{color:"#F0E9F8",fontSize:12,fontWeight:"900"},transformTools:{flexDirection:"row",gap:5},transformButton:{paddingHorizontal:10,paddingVertical:7,backgroundColor:"#1A1422",borderWidth:1,borderColor:"#3A2C4B",borderRadius:7},transformActive:{backgroundColor:"#48345F",borderColor:"#A77BEA"},transformLabel:{color:"#9C91A9",fontSize:8,fontWeight:"900"},transformLabelActive:{color:"#F1E5FF"},viewportWrap:{flex:1,minHeight:compact?420:500},viewportFooter:{flexDirection:"row",justifyContent:"space-between",paddingTop:8},inspectorScroll:{flex:1},colorGrid:{flexDirection:"row",flexWrap:"wrap",gap:8},colorSwatch:{width:22,height:22,borderRadius:6,borderWidth:1,borderColor:"#FFFFFF33"},colorSelected:{borderWidth:3,borderColor:"#F5E9FF"},materialList:{flexDirection:"row",flexWrap:"wrap",gap:5},materialButton:{paddingHorizontal:8,paddingVertical:7,backgroundColor:"#211A2B",borderRadius:6,borderWidth:1,borderColor:"#3D304D"},materialSelected:{borderColor:"#B98AFF",backgroundColor:"#38284B"},materialText:{color:"#D4C6E4",fontSize:8,fontWeight:"900"},sectionDivider:{color:"#9B8AAE",fontSize:9,fontWeight:"900",marginTop:18,marginBottom:3},propertyRow:{minHeight:38,flexDirection:"row",alignItems:"center",justifyContent:"space-between",borderBottomWidth:1,borderColor:"#292132"},propertyLabel:{color:"#9F95AA",fontSize:8},stepper:{flexDirection:"row",alignItems:"center",gap:6},stepButton:{width:22,height:23,borderRadius:5,backgroundColor:"#292033",alignItems:"center",justifyContent:"center"},stepText:{color:"#D4B9F1",fontSize:13,fontWeight:"900"},propertyValue:{color:"#E6DDF0",fontSize:9,minWidth:36,textAlign:"center",fontVariant:["tabular-nums"]},objectActions:{flexDirection:"row",gap:7,marginTop:16},smallButton:{flex:1,padding:9,alignItems:"center",backgroundColor:"#2A2038",borderWidth:1,borderColor:"#48365C",borderRadius:7},smallButtonText:{color:"#D9C5EF",fontSize:9,fontWeight:"900"},bottomBar:{height:35,backgroundColor:"#100D17",borderTopWidth:1,borderColor:"#30263C",paddingHorizontal:13,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},historyPanel:{maxHeight:70,backgroundColor:"#15111F",paddingHorizontal:12},historyItem:{padding:10,borderRadius:8,borderWidth:1,borderColor:"#3B2E4C",marginRight:8,justifyContent:"center"},historyName:{color:"#E9DEF4",fontSize:9,fontWeight:"900"},historyDate:{color:"#8B8096",fontSize:8,marginTop:4},error:{color:"#FF9B9B",fontSize:10,flex:1},errorBar:{flexDirection:"row",alignItems:"center",gap:10,backgroundColor:"#321C27",padding:9},errorClose:{color:"#FFD8E0",fontSize:9,fontWeight:"900"},busyCover:{position:"absolute",top:62,left:0,right:0,bottom:0,backgroundColor:"#09081044",alignItems:"center",justifyContent:"center"},busyText:{color:"#E8DDF4",fontSize:10,marginTop:8}
+});
