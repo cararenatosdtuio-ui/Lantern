@@ -55,6 +55,24 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
     return res.json({ items: result.rows });
   });
 
+
+  app.get("/api/v1/community/feed", auth, async (req, res) => {
+    if (!pool) return db(res);
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 20;
+    const before = typeof req.query.before === "string" && !Number.isNaN(Date.parse(req.query.before)) ? req.query.before : null;
+    const r = await pool.query(
+      `SELECT p.id,p.body,p.attachment_url,p.created_at,u.id AS author_id,u.username,u.display_name,
+        (SELECT COUNT(*)::int FROM community_comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count
+       FROM community_posts p JOIN users u ON u.id=p.author_id
+       WHERE p.status='published' AND ($2::timestamptz IS NULL OR p.created_at<$2)
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=p.author_id) OR (b.blocker_id=p.author_id AND b.blocked_id=$1))
+       ORDER BY p.created_at DESC LIMIT $3`,
+      [uid(req), before, limit]
+    );
+    return res.json({ items: r.rows });
+  });
+
   app.post("/api/v1/community/posts", auth, async (req, res) => {
     if (!pool) return db(res);
     const parsed = postInput.safeParse(req.body);
@@ -253,6 +271,25 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
       return { restored: true };
     });
     return r ? res.json(r) : res.status(404).json({ error: "WORLD_OR_REVISION_NOT_FOUND" });
+  });
+
+
+  app.patch("/api/v1/admin/content/:type/:id", admin, async (req, res) => {
+    if (!pool) return db(res);
+    const type = z.enum(["post","comment","world"]).safeParse(req.params.type);
+    const parsed = z.object({ action: z.enum(["hide","remove","restore"]), reason: z.string().trim().max(1000).default("") }).safeParse(req.body);
+    if (!type.success || !parsed.success) return res.status(400).json({ error: "INVALID_MODERATION_ACTION" });
+    const table = type.data === "post" ? "community_posts" : type.data === "comment" ? "community_comments" : "worlds";
+    const nextStatus = parsed.data.action === "hide" ? (type.data === "world" ? "archived" : "hidden") :
+      parsed.data.action === "remove" ? (type.data === "world" ? "archived" : "removed") :
+      (type.data === "world" ? "draft" : "published");
+    const r = await pool.query(`UPDATE ${table} SET status=$2 WHERE id=$1 RETURNING id,status`, [req.params.id, nextStatus]);
+    if (!r.rowCount) return res.status(404).json({ error: "CONTENT_NOT_FOUND" });
+    await pool.query(
+      "INSERT INTO moderation_actions(moderator_id,target_type,target_id,action,reason) VALUES($1,$2,$3,$4,$5)",
+      [(req as any).user?.sub || null, type.data, req.params.id, parsed.data.action, parsed.data.reason]
+    );
+    return res.json({ content: r.rows[0] });
   });
 
   // Moderation queue and report state changes are operator-only.
