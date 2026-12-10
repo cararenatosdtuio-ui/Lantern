@@ -83,6 +83,7 @@ app.post("/api/v1/auth/register", async (req, res) => {
   if (!pool) return dbRequired(res);
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "INVALID_INPUT", details: parsed.error.flatten() });
+  if (parsed.data.username.toLowerCase() === "lantern") return res.status(409).json({ error: "USERNAME_RESERVED" });
   if (!JWT_SECRET) return res.status(503).json({ error: "AUTH_NOT_CONFIGURED" });
   try {
     const hash = await bcrypt.hash(parsed.data.password, 12);
