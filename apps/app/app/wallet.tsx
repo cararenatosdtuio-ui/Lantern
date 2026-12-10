@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import TossCheckout from "../components/TossCheckout";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
 const packs = [
@@ -14,6 +15,8 @@ const packs = [
 type Wallet = { currency: "LC"; balance: number; cashConversion: false; transfersEnabled: false };
 type Transaction = { id: string; kind: string; amount: number; balance_after: number; description: string; created_at: string };
 type Topup = { order: { id: string; package_code: string; amount_krw: number; coins: number; base_coins?: number; bonus_coins?: number; purchase_channel?: string; status: string }; payment: { method: string; bankName: string | null; accountNumber: string | null; accountHolder: string | null; notice: string } };
+type TossTopup = { order: { id: string; amount_krw: number; coins: number; base_coins: number; bonus_coins: number }; toss: { clientKey: string; customerKey: string; orderId: string; orderName: string } };
+type TopupHistory = { id: string; amount_krw: number; coins: number; base_coins?: number; bonus_coins?: number; status: string; purchase_channel: string; payment_provider?: string; created_at: string };
 
 export default function WalletScreen() {
   const router = useRouter();
@@ -23,9 +26,11 @@ export default function WalletScreen() {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [pending, setPending] = useState<Topup | null>(null);
+  const [pendingToss, setPendingToss] = useState<TossTopup | null>(null);
+  const [topups, setTopups] = useState<TopupHistory[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { let active = true; AsyncStorage.getItem("lantern.auth.token").then(async savedToken => { if (!active || !savedToken) return; setToken(savedToken); const [w,t] = await Promise.all([fetch(API+"/api/v1/wallet",{headers:{Authorization:"Bearer "+savedToken}}).then(r=>r.json()),fetch(API+"/api/v1/wallet/transactions",{headers:{Authorization:"Bearer "+savedToken}}).then(r=>r.json())]); if (w.error) throw new Error(w.message || w.error); if(active){setWallet(w);setTransactions(t.items||[]);} }).catch(e=>{if(active)setError(e.message||"지갑 정보를 불러오지 못했어요.");}); return()=>{active=false;}; },[]);
+  useEffect(() => { let active = true; AsyncStorage.getItem("lantern.auth.token").then(async savedToken => { if (!active || !savedToken) return; setToken(savedToken); const headers={Authorization:"Bearer "+savedToken}; const [w,t,o] = await Promise.all([fetch(API+"/api/v1/wallet",{headers}).then(r=>r.json()),fetch(API+"/api/v1/wallet/transactions",{headers}).then(r=>r.json()),fetch(API+"/api/v1/wallet/topups",{headers}).then(r=>r.json())]); if (w.error) throw new Error(w.message || w.error); if(active){setWallet(w);setTransactions(t.items||[]);setTopups(o.items||[]);} }).catch(e=>{if(active)setError(e.message||"지갑 정보를 불러오지 못했어요.");}); return()=>{active=false;}; },[]);
 
   const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(API + path, {
@@ -39,13 +44,16 @@ export default function WalletScreen() {
   }, [token]);
 
   const refresh = useCallback(async (authToken = token) => {
-    const [w, t] = await Promise.all([
-      fetch(API + "/api/v1/wallet", { headers: { Authorization: "Bearer " + authToken } }).then(r => r.json()),
-      fetch(API + "/api/v1/wallet/transactions", { headers: { Authorization: "Bearer " + authToken } }).then(r => r.json())
+    const headers = { Authorization: "Bearer " + authToken };
+    const [w, t, o] = await Promise.all([
+      fetch(API + "/api/v1/wallet", { headers }).then(r => r.json()),
+      fetch(API + "/api/v1/wallet/transactions", { headers }).then(r => r.json()),
+      fetch(API + "/api/v1/wallet/topups", { headers }).then(r => r.json())
     ]);
     if (w.error) throw new Error(w.message || w.error);
     setWallet(w);
     setTransactions(t.items || []);
+    setTopups(o.items || []);
   }, [token]);
 
   async function login() {
@@ -55,23 +63,44 @@ export default function WalletScreen() {
       setToken(data.token);
       await AsyncStorage.setItem("lantern.auth.token",data.token);
       if(data.user) await AsyncStorage.setItem("lantern.auth.user",JSON.stringify(data.user));
-      const [w, t] = await Promise.all([
-        fetch(API + "/api/v1/wallet", { headers: { Authorization: "Bearer " + data.token } }).then(r => r.json()),
-        fetch(API + "/api/v1/wallet/transactions", { headers: { Authorization: "Bearer " + data.token } }).then(r => r.json())
+      const headers = { Authorization: "Bearer " + data.token };
+      const [w, t, o] = await Promise.all([
+        fetch(API + "/api/v1/wallet", { headers }).then(r => r.json()),
+        fetch(API + "/api/v1/wallet/transactions", { headers }).then(r => r.json()),
+        fetch(API + "/api/v1/wallet/topups", { headers }).then(r => r.json())
       ]);
       if (w.error) throw new Error(w.message || w.error);
-      setWallet(w); setTransactions(t.items || []);
+      setWallet(w); setTransactions(t.items || []); setTopups(o.items || []);
     } catch (e: any) { setError(e.message || "로그인에 실패했어요."); }
     finally { setBusy(false); }
   }
 
   async function createTopup(code: string) {
+    setBusy(true); setError(""); setPending(null); setPendingToss(null);
+    try {
+      if (Platform.OS !== "web") {
+        throw new Error("앱 내 디지털 코인 결제는 Google Play Billing / Apple 인앱 결제 연결 후 제공됩니다. 웹사이트 결제와 앱 결제를 혼합하지 않도록 현재 앱 충전은 잠시 잠겨 있어요.");
+      }
+      try {
+        const data = await request("/api/v1/wallet/toss-orders", "POST", { packageCode: code });
+        setPendingToss(data);
+      } catch (paymentError: any) {
+        if (paymentError.message !== "TOSS_PAYMENTS_NOT_CONFIGURED") throw paymentError;
+        const manual = await request("/api/v1/wallet/site-topups", "POST", { packageCode: code });
+        setPending(manual);
+      }
+      await refresh();
+    } catch (e: any) { setError(e.message || "충전 주문을 만들지 못했어요."); }
+    finally { setBusy(false); }
+  }
+
+  async function cancelTopup(id: string) {
     setBusy(true); setError("");
     try {
-      const checkoutPath = Platform.OS === "web" ? "/api/v1/wallet/site-topups" : "/api/v1/wallet/topups";
-      const data = await request(checkoutPath, "POST", { packageCode: code });
-      setPending(data);
-    } catch (e: any) { setError(e.message || "충전 주문을 만들지 못했어요."); }
+      await request("/api/v1/wallet/topups/" + id + "/cancel", "POST", {});
+      await refresh();
+      if (pending?.order.id === id) setPending(null);
+    } catch (e: any) { setError(e.message || "주문을 취소하지 못했어요."); }
     finally { setBusy(false); }
   }
 
@@ -96,7 +125,7 @@ export default function WalletScreen() {
       {!token ? <View style={s.panel}>
         <Text style={s.panelTitle}>로그인</Text>
         <Text style={s.hint}>계정에 로그인하면 지갑 잔액과 충전 내역을 확인할 수 있어요.</Text>
-        <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="이메일" placeholderTextColor="#777386" style={s.input}/>
+        <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="이메일 또는 사용자 이름" placeholderTextColor="#777386" keyboardType="default" style={s.input}/>
         <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="비밀번호" placeholderTextColor="#777386" style={s.input}/>
         <Pressable style={s.primary} onPress={login} disabled={busy}><Text style={s.primaryText}>{busy ? "로그인 중..." : "로그인"}</Text></Pressable>
       </View> : <>
@@ -113,6 +142,12 @@ export default function WalletScreen() {
             <View style={{alignItems:"flex-end"}}><Text style={s.packPrice}>{p.price}  ›</Text>{Platform.OS === "web" ? <Text style={s.bonusTag}>WEB +20%</Text> : null}</View>
           </Pressable>)}
         </View>
+        {pendingToss && <View style={s.panel}>
+          <Text style={s.panelTitle}>토스페이먼츠 주문 준비 완료</Text>
+          <Text style={s.hint}>{pendingToss.order.amount_krw.toLocaleString()}원 결제 시 {pendingToss.order.coins.toLocaleString()} LC 지급 (기본 {pendingToss.order.base_coins.toLocaleString()} + 보너스 {pendingToss.order.bonus_coins.toLocaleString()})</Text>
+          <TossCheckout clientKey={pendingToss.toss.clientKey} customerKey={pendingToss.toss.customerKey} orderId={pendingToss.toss.orderId} orderName={pendingToss.toss.orderName} amount={pendingToss.order.amount_krw} onError={setError}/>
+          <Pressable onPress={()=>setPendingToss(null)} style={{alignSelf:"flex-end",paddingVertical:12}}><Text style={s.refreshText}>결제 닫기</Text></Pressable>
+        </View>}
         {pending && <View style={s.panel}>
           <Text style={s.panelTitle}>충전 주문 생성됨</Text>
           <Text style={s.hint}>주문번호: {pending.order.id}</Text>
@@ -123,6 +158,13 @@ export default function WalletScreen() {
           {Number(pending.order.bonus_coins || 0) > 0 ? <Text style={s.bonusLine}>기본 {Number(pending.order.base_coins).toLocaleString()} LC + 사이트 보너스 {Number(pending.order.bonus_coins).toLocaleString()} LC</Text> : null}
           <Text style={s.warning}>{pending.payment.notice}</Text>
         </View>}
+        <View style={s.panel}>
+          <Text style={s.panelTitle}>충전 주문 내역</Text>
+          {topups.length===0 ? <Text style={s.hint}>충전 주문이 없습니다.</Text> : topups.map(o=><View key={o.id} style={s.tx}>
+            <View style={{flex:1}}><Text style={s.txTitle}>{o.amount_krw.toLocaleString()}원 · {o.coins.toLocaleString()} LC</Text><Text style={s.txDate}>{new Date(o.created_at).toLocaleString("ko-KR")} · {o.purchase_channel==="website"?"웹":"앱"}</Text></View>
+            <View style={{alignItems:"flex-end"}}><Text style={[s.txAmount,o.status==="paid"?s.positive:s.negative]}>{o.status==="paid"?"충전 완료":o.status==="pending"?"입금 대기":o.status==="cancelled"?"취소됨":o.status}</Text>{o.status==="pending"&&o.payment_provider==="bank_transfer"?<Pressable onPress={()=>cancelTopup(o.id)}><Text style={s.refreshText}>주문 취소</Text></Pressable>:null}</View>
+          </View>)}
+        </View>
         <View style={s.panel}>
           <Text style={s.panelTitle}>최근 거래 내역</Text>
           {transactions.length === 0 ? <Text style={s.hint}>아직 거래 내역이 없어요.</Text> : transactions.map(t => <View key={t.id} style={s.tx}>
