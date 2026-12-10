@@ -53,10 +53,20 @@ function auth(req: express.Request, res: express.Response, next: express.NextFun
     return next();
   } catch { return res.status(401).json({ error: "INVALID_TOKEN" }); }
 }
-function admin(req: express.Request, res: express.Response, next: express.NextFunction) {
-  const secret = process.env.PAYMENT_ADMIN_SECRET;
-  if (!secret || req.headers["x-admin-secret"] !== secret) return res.status(401).json({ error: "UNAUTHORIZED" });
-  return next();
+async function admin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const token = req.headers.authorization?.replace(/^Bearer\\s+/i, "");
+  if (!token || !JWT_SECRET) return res.status(401).json({ error: "UNAUTHORIZED" });
+  if (!pool) return dbRequired(res);
+  try {
+    const claims = jwt.verify(token, JWT_SECRET, { issuer: "lantern-api", audience: "lantern-client" }) as UserClaims;
+    const result = await pool.query("SELECT role FROM users WHERE id=$1", [claims.sub]);
+    if (!result.rowCount) return res.status(401).json({ error: "UNAUTHORIZED" });
+    if (!["developer","admin"].includes(result.rows[0].role)) return res.status(403).json({ error: "ADMIN_ROLE_REQUIRED" });
+    (req as any).user = claims;
+    return next();
+  } catch {
+    return res.status(401).json({ error: "INVALID_ADMIN_SESSION" });
+  }
 }
 function tokenFor(id: string) {
   if (!JWT_SECRET) throw new Error("JWT_SECRET_NOT_CONFIGURED");
