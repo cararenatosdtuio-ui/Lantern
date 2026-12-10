@@ -24,7 +24,9 @@
       "package.json"
     ],
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "artifactName": "LANTERN-Setup-${version}.${ext}"
     },
     "nsis": {
@@ -32,6 +34,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "npmRebuild": false,
+    "asar": true
   }
 }
