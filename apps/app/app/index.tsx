@@ -1,59 +1,34 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { ScrollView, View, Text, Pressable, TextInput, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const games = [
-  { id: "1", title: "STARFALL", genre: "ADVENTURE", players: "1.2K", color: "#38265F", mark: "✦" },
-  { id: "2", title: "NEON RUSH", genre: "RACING", players: "842", color: "#173B4C", mark: "⌁" },
-  { id: "3", title: "TINY KINGDOM", genre: "SIMULATION", players: "2.4K", color: "#4A2D38", mark: "♜" },
-  { id: "4", title: "VOID ARENA", genre: "ACTION", players: "563", color: "#28334D", mark: "◇" }
-];
-const tabs = ["Discover", "Avatar", "Studio", "Community"];
-
-export default function Home() {
-  const router = useRouter();
-  const [tab, setTab] = useState("Discover");
-  const [query, setQuery] = useState("");
-  const { width } = useWindowDimensions();
-  const compact = width < 650;
-  function openTab(t: string) { if (t === "Studio") { router.push("/studio"); return; } if (t === "Community") { router.push("/community"); return; } setTab(t); }
-  const visible = games.filter(g => g.title.toLowerCase().includes(query.toLowerCase()) || g.genre.toLowerCase().includes(query.toLowerCase()));
-  return <SafeAreaView style={s.safe}>
-    <View style={s.header}>
-      <View style={s.brand}><View style={s.logo}><Text style={s.logoText}>♧</Text></View><Text style={s.brandText}>LANTERN</Text></View>
-      {!compact && <View style={s.nav}>{tabs.map(t => <Pressable key={t} onPress={() => openTab(t)}><Text style={[s.navText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
-      <View style={{flexDirection:"row",alignItems:"center",gap:8}}><Pressable style={s.sign} onPress={() => router.push("/auth")}><Text style={s.signText}>Account</Text></Pressable><Pressable style={s.sign} onPress={() => router.push("/settings")}><Text style={s.signText}>Settings</Text></Pressable><Pressable style={s.sign} onPress={() => router.push("/wallet")}><Text style={s.signText}>LC Wallet</Text></Pressable></View>
-    </View>
-    <ScrollView contentContainerStyle={s.content}>
-      <View style={s.hero}>
-        <Text style={s.eyebrow}>A WORLD OF YOUR OWN</Text>
-        <Text style={s.headline}>Find your next{"\n"}<Text style={s.accent}>adventure.</Text></Text>
-        <Text style={s.sub}>Discover worlds made by creators everywhere.</Text>
-        <TextInput value={query} onChangeText={setQuery} placeholder="Search worlds and experiences..." placeholderTextColor="#777386" style={s.search}/>
-        <View style={s.heroGlow}/>
-      </View>
-      <View style={s.sectionHead}><View><Text style={s.sectionTitle}>Featured worlds</Text><Text style={s.muted}>Explore something new today</Text></View><Text style={s.link}>VIEW ALL ↗</Text></View>
-      <View style={s.grid}>{visible.map((g, i) => <Pressable key={g.id} style={[s.game, { backgroundColor: g.color, width: compact ? "100%" : "48%" }]} onPress={() => setTab("World: " + g.title)}>
-        <View style={s.art}><Text style={s.artMark}>{g.mark}</Text><Text style={s.artNumber}>0{i + 1}</Text></View>
-        <View style={s.gameInfo}><View><Text style={s.genre}>{g.genre}</Text><Text style={s.gameTitle}>{g.title}</Text></View><Text style={s.players}>● {g.players}</Text></View>
-      </Pressable>)}</View>
-      {visible.length === 0 && <Text style={s.muted}>No worlds match your search.</Text>}
-      <View style={s.creator}><Text style={s.eyebrow}>MADE BY YOU</Text><Text style={s.creatorTitle}>Have an idea for a world?</Text><Text style={s.sub}>LANTERN Studio is where your imagination becomes playable.</Text><Pressable style={s.primary} onPress={() => router.push("/studio")}><Text style={s.primaryText}>Explore Studio ↗</Text></Pressable></View>
-      <Text style={s.footer}>LANTERN  ·  CREATE YOUR OWN WORLD.</Text>
-    </ScrollView>
-    {compact && <View style={s.bottom}>{tabs.map(t => <Pressable key={t} onPress={() => openTab(t)}><Text style={[s.bottomText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
-  </SafeAreaView>;
-}
-const s = StyleSheet.create({
-  safe:{flex:1,backgroundColor:"#090810"},header:{height:72,paddingHorizontal:22,borderBottomWidth:1,borderBottomColor:"#211D2D",flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
-  brand:{flexDirection:"row",alignItems:"center",gap:10},logo:{width:34,height:34,borderRadius:17,backgroundColor:"#24163B",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#9B70F5"},logoText:{color:"#C5A5FF",fontSize:23},brandText:{color:"#F7F3FF",fontWeight:"900",letterSpacing:3,fontSize:16},
-  nav:{flexDirection:"row",gap:28},navText:{color:"#938DA2",fontSize:13,fontWeight:"600"},active:{color:"#C29BFF"},sign:{backgroundColor:"#21172F",paddingHorizontal:17,paddingVertical:10,borderRadius:20,borderWidth:1,borderColor:"#594078"},signText:{color:"#E8D9FF",fontWeight:"700"},
-  content:{padding:22,paddingBottom:70,maxWidth:1100,width:"100%",alignSelf:"center"},hero:{paddingVertical:42,paddingHorizontal:compactPad(),backgroundColor:"#141020",borderRadius:24,borderWidth:1,borderColor:"#322447",overflow:"hidden",marginBottom:38},
-  eyebrow:{color:"#B78CFF",fontSize:10,fontWeight:"800",letterSpacing:3,marginBottom:13},headline:{color:"#F8F5FF",fontSize:46,fontWeight:"900",letterSpacing:-2,lineHeight:51},accent:{color:"#B98AFF"},sub:{color:"#AAA3B8",fontSize:14,marginTop:13,lineHeight:22},search:{marginTop:25,backgroundColor:"#0B0912",borderColor:"#393047",borderWidth:1,borderRadius:12,padding:15,color:"#FFF",maxWidth:460},heroGlow:{position:"absolute",width:170,height:170,borderRadius:100,backgroundColor:"#6E39A8",opacity:.12,right:-55,top:-60},
-  sectionHead:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:17},sectionTitle:{color:"#F6F1FF",fontSize:22,fontWeight:"800"},muted:{color:"#817A90",fontSize:12,marginTop:5},link:{color:"#B88AFF",fontSize:10,fontWeight:"800",letterSpacing:1},
-  grid:{flexDirection:"row",flexWrap:"wrap",gap:14},game:{minHeight:190,borderRadius:18,padding:17,justifyContent:"space-between",borderWidth:1,borderColor:"#FFFFFF18"},art:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},artMark:{fontSize:60,color:"#FFFFFFB8"},artNumber:{color:"#FFFFFF77",fontSize:11,fontWeight:"800"},gameInfo:{flexDirection:"row",justifyContent:"space-between",alignItems:"flex-end"},genre:{color:"#FFFFFF99",fontSize:9,fontWeight:"800",letterSpacing:2},gameTitle:{color:"#FFF",fontSize:18,fontWeight:"900",marginTop:4},players:{color:"#FFFFFFB0",fontSize:11},
-  creator:{marginTop:42,padding:25,borderRadius:20,backgroundColor:"#171322",borderWidth:1,borderColor:"#332643"},creatorTitle:{color:"#FFF",fontSize:25,fontWeight:"900"},primary:{alignSelf:"flex-start",marginTop:20,backgroundColor:"#9B70E8",paddingHorizontal:18,paddingVertical:12,borderRadius:10},primaryText:{color:"#160D25",fontWeight:"900"},footer:{color:"#5E586B",fontSize:9,letterSpacing:2,textAlign:"center",marginTop:45},
-  bottom:{height:62,borderTopWidth:1,borderTopColor:"#282233",backgroundColor:"#100D18",flexDirection:"row",justifyContent:"space-around",alignItems:"center"},bottomText:{color:"#898197",fontSize:10,fontWeight:"700"}
-});
-function compactPad(){return 24;}
+const experiences=[
+{id:"starfall",title:"STARFALL",genre:"어드벤처",tag:"탐험",color:"#38265F",mark:"✦",description:"별빛이 사라진 하늘을 탐험하는 모험"},
+{id:"neon-rush",title:"NEON RUSH",genre:"레이싱",tag:"속도",color:"#173B4C",mark:"⌁",description:"네온 시티에서 펼쳐지는 레이스"},
+{id:"tiny-kingdom",title:"TINY KINGDOM",genre:"시뮬레이션",tag:"건설",color:"#4A2D38",mark:"♜",description:"나만의 작은 왕국을 만들어 보세요"},
+{id:"void-arena",title:"VOID ARENA",genre:"액션",tag:"전투",color:"#28334D",mark:"◇",description:"새로운 전투 경험을 준비 중입니다"},
+{id:"dream-island",title:"DREAM ISLAND",genre:"소셜",tag:"소셜",color:"#245044",mark:"☼",description:"친구들과 함께 쉬어가는 섬"},
+{id:"pixel-lab",title:"PIXEL LAB",genre:"창작",tag:"창작",color:"#594127",mark:"▦",description:"상상한 것을 직접 만들어 보세요"}];
+const categories=["전체","어드벤처","레이싱","시뮬레이션","액션","소셜","창작"];
+export default function Home(){
+const router=useRouter();const [query,setQuery]=useState("");const [category,setCategory]=useState("전체");const {width}=useWindowDimensions();const compact=width<680;const columns=width>1050?3:width>680?2:1;
+const visible=useMemo(()=>experiences.filter(g=>(category==="전체"||g.genre===category)&&(g.title.toLowerCase().includes(query.toLowerCase())||g.description.toLowerCase().includes(query.toLowerCase())||g.genre.includes(query))),[query,category]);
+return <SafeAreaView style={s.safe}><View style={s.header}>
+<Pressable style={s.brand} onPress={()=>router.push("/")}><View style={s.logo}><Text style={s.logoText}>✦</Text></View><Text style={s.brandText}>LANTERN</Text></Pressable>
+{!compact&&<View style={s.nav}><Text style={s.navActive}>발견</Text><Pressable onPress={()=>router.push("/studio")}><Text style={s.navText}>만들기</Text></Pressable><Pressable onPress={()=>router.push("/community")}><Text style={s.navText}>커뮤니티</Text></Pressable><Pressable onPress={()=>router.push("/download")}><Text style={s.navText}>다운로드</Text></Pressable></View>}
+<View style={s.actions}><Pressable style={s.login} onPress={()=>router.push("/auth")}><Text style={s.loginText}>로그인</Text></Pressable><Pressable style={s.signup} onPress={()=>router.push("/auth")}><Text style={s.signupText}>회원가입</Text></Pressable></View></View>
+<ScrollView contentContainerStyle={s.page}>
+<View style={s.hero}><View style={s.heroCopy}><Text style={s.eyebrow}>CREATE · PLAY · CONNECT</Text><Text style={s.headline}>상상한 세계를{"\n"}직접 만들고{"\n"}함께 플레이하세요.</Text><Text style={s.sub}>LANTERN에서 크리에이터가 만든 새로운 경험을 발견하고, 나만의 3D 월드를 제작해 보세요.</Text><View style={s.heroActions}><Pressable style={s.primary} onPress={()=>router.push("/studio")}><Text style={s.primaryText}>내 월드 만들기 ↗</Text></Pressable><Pressable style={s.secondary} onPress={()=>router.push("/download")}><Text style={s.secondaryText}>앱 다운로드</Text></Pressable></View></View><View style={s.heroArt}><Text style={s.orbit}>✧</Text><View style={s.planet}><Text style={s.planetMark}>L</Text></View><Text style={s.orbitSmall}>✦</Text></View></View>
+<View style={s.searchWrap}><Text style={s.sectionTitle}>어떤 세계를 찾고 있나요?</Text><TextInput value={query} onChangeText={setQuery} placeholder="월드 이름 또는 장르 검색" placeholderTextColor="#777386" style={s.search}/></View>
+<View style={s.sectionHead}><View><Text style={s.sectionTitle}>경험 둘러보기</Text><Text style={s.muted}>다양한 장르의 월드를 만나보세요.</Text></View><Text style={s.count}>{visible.length}개</Text></View>
+<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.categories}>{categories.map(c=><Pressable key={c} onPress={()=>setCategory(c)} style={[s.chip,category===c&&s.chipOn]}><Text style={[s.chipText,category===c&&s.chipTextOn]}>{c}</Text></Pressable>)}</ScrollView>
+<View style={s.grid}>{visible.map(g=><Pressable key={g.id} style={[s.card,{width:columns===1?"100%":columns===2?"48.5%":"31.8%"}]} onPress={()=>router.push("/auth")}><View style={[s.art,{backgroundColor:g.color}]}><Text style={s.artMark}>{g.mark}</Text><Text style={s.artIndex}>LANTERN WORLD</Text><View style={s.artGlow}/></View><View style={s.cardInfo}><View style={s.cardTitleRow}><Text style={s.gameTitle}>{g.title}</Text><Text style={s.tag}>{g.tag}</Text></View><Text style={s.genre}>{g.genre}</Text><Text style={s.description}>{g.description}</Text></View></Pressable>)}</View>
+{visible.length===0&&<Text style={s.empty}>검색 결과가 없습니다.</Text>}
+<View style={s.creator}><View style={{flex:1}}><Text style={s.eyebrow}>LANTERN STUDIO</Text><Text style={s.creatorTitle}>당신의 상상력이 다음 인기 월드가 됩니다.</Text><Text style={s.sub}>PC와 모바일에서 프로젝트를 이어서 만들 수 있도록 준비하고 있어요.</Text></View><Pressable style={s.primary} onPress={()=>router.push("/studio")}><Text style={s.primaryText}>Studio 시작하기 ↗</Text></Pressable></View>
+<View style={s.footer}><Text style={s.brandText}>LANTERN</Text><Text style={s.footerText}>CREATE YOUR OWN WORLD.</Text><Pressable onPress={()=>router.push("/download")}><Text style={s.footerLink}>Windows · Android · iOS 앱 다운로드</Text></Pressable></View>
+</ScrollView>{compact&&<View style={s.bottom}><Pressable onPress={()=>router.push("/")}><Text style={s.bottomOn}>발견</Text></Pressable><Pressable onPress={()=>router.push("/studio")}><Text style={s.bottomText}>만들기</Text></Pressable><Pressable onPress={()=>router.push("/community")}><Text style={s.bottomText}>커뮤니티</Text></Pressable><Pressable onPress={()=>router.push("/download")}><Text style={s.bottomText}>앱</Text></Pressable></View>}</SafeAreaView>}
+const s=StyleSheet.create({
+safe:{flex:1,backgroundColor:"#090810"},header:{height:72,paddingHorizontal:22,borderBottomWidth:1,borderBottomColor:"#211D2D",flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:16},brand:{flexDirection:"row",alignItems:"center",gap:10},logo:{width:35,height:35,borderRadius:12,backgroundColor:"#24163B",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#9B70F5"},logoText:{color:"#C5A5FF",fontSize:21},brandText:{color:"#F7F3FF",fontWeight:"900",letterSpacing:3,fontSize:16},nav:{flexDirection:"row",gap:28,alignItems:"center"},navText:{color:"#938DA2",fontSize:13,fontWeight:"700"},navActive:{color:"#D0B3FF",fontSize:13,fontWeight:"900"},actions:{flexDirection:"row",alignItems:"center",gap:8},login:{paddingHorizontal:14,paddingVertical:10},loginText:{color:"#E8D9FF",fontWeight:"800"},signup:{backgroundColor:"#A77BEA",paddingHorizontal:16,paddingVertical:10,borderRadius:10},signupText:{color:"#170F23",fontWeight:"900"},
+page:{padding:22,paddingBottom:70,maxWidth:1240,width:"100%",alignSelf:"center"},hero:{minHeight:310,padding:32,backgroundColor:"#151020",borderRadius:24,borderWidth:1,borderColor:"#39294F",flexDirection:"row",alignItems:"center",overflow:"hidden",marginBottom:34},heroCopy:{flex:1,zIndex:2},eyebrow:{color:"#B78CFF",fontSize:10,fontWeight:"900",letterSpacing:3,marginBottom:13},headline:{color:"#F8F5FF",fontSize:40,fontWeight:"900",letterSpacing:-1.5,lineHeight:48},sub:{color:"#AAA3B8",fontSize:13,marginTop:13,lineHeight:22,maxWidth:540},heroActions:{flexDirection:"row",gap:10,marginTop:22,flexWrap:"wrap"},primary:{backgroundColor:"#A77BEA",paddingHorizontal:18,paddingVertical:13,borderRadius:10,alignSelf:"flex-start"},primaryText:{color:"#170F23",fontWeight:"900"},secondary:{borderWidth:1,borderColor:"#70538E",paddingHorizontal:18,paddingVertical:13,borderRadius:10},secondaryText:{color:"#E8D9FF",fontWeight:"800"},heroArt:{width:250,height:230,alignItems:"center",justifyContent:"center"},planet:{width:155,height:155,borderRadius:80,backgroundColor:"#58358C",borderWidth:2,borderColor:"#B78CFF",alignItems:"center",justifyContent:"center",shadowColor:"#A77BEA",shadowOpacity:.45,shadowRadius:38,elevation:14},planetMark:{fontSize:90,color:"#F4E8FF",fontWeight:"900"},orbit:{position:"absolute",top:8,right:40,fontSize:42,color:"#D5B7FF"},orbitSmall:{position:"absolute",bottom:12,left:28,fontSize:28,color:"#B98AFF"},
+searchWrap:{marginBottom:30},sectionTitle:{color:"#F6F1FF",fontSize:21,fontWeight:"900"},search:{marginTop:14,backgroundColor:"#12101A",borderColor:"#393047",borderWidth:1,borderRadius:12,padding:15,color:"#FFF",maxWidth:600},sectionHead:{flexDirection:"row",alignItems:"flex-end",justifyContent:"space-between",marginBottom:15},muted:{color:"#817A90",fontSize:12,marginTop:5},count:{color:"#B88AFF",fontSize:12,fontWeight:"800"},categories:{gap:9,paddingBottom:18},chip:{paddingHorizontal:16,paddingVertical:9,borderRadius:20,backgroundColor:"#171320",borderWidth:1,borderColor:"#332A41"},chipOn:{backgroundColor:"#39264F",borderColor:"#A77BEA"},chipText:{color:"#A69BAF",fontSize:12,fontWeight:"700"},chipTextOn:{color:"#F0E2FF"},grid:{flexDirection:"row",flexWrap:"wrap",gap:16},card:{backgroundColor:"#15121D",borderRadius:17,overflow:"hidden",borderWidth:1,borderColor:"#2E2839",marginBottom:2},art:{height:150,padding:17,justifyContent:"space-between",overflow:"hidden"},artMark:{fontSize:62,color:"#FFFFFFD9",zIndex:1},artIndex:{color:"#FFFFFF88",fontSize:9,fontWeight:"900",letterSpacing:2,zIndex:1},artGlow:{position:"absolute",width:180,height:180,borderRadius:100,backgroundColor:"#FFFFFF",opacity:.06,right:-55,bottom:-95},cardInfo:{padding:15},cardTitleRow:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:8},gameTitle:{color:"#FFF",fontSize:16,fontWeight:"900"},tag:{color:"#C9A9FF",fontSize:9,fontWeight:"800",backgroundColor:"#30213F",paddingHorizontal:8,paddingVertical:5,borderRadius:7},genre:{color:"#B98AFF",fontSize:10,fontWeight:"900",marginTop:8},description:{color:"#938B9F",fontSize:11,marginTop:6},empty:{color:"#8C8298",paddingVertical:30,textAlign:"center"},
+creator:{marginTop:42,padding:25,borderRadius:20,backgroundColor:"#171322",borderWidth:1,borderColor:"#332643",flexDirection:"row",alignItems:"center",gap:20,flexWrap:"wrap"},creatorTitle:{color:"#FFF",fontSize:24,fontWeight:"900",maxWidth:620},footer:{alignItems:"center",marginTop:55,paddingVertical:24,borderTopWidth:1,borderTopColor:"#282233",gap:10},footerText:{color:"#6B6377",fontSize:9,letterSpacing:2},footerLink:{color:"#B88AFF",fontSize:11,fontWeight:"800",marginTop:8},bottom:{height:62,borderTopWidth:1,borderTopColor:"#282233",backgroundColor:"#100D18",flexDirection:"row",justifyContent:"space-around",alignItems:"center"},bottomText:{color:"#898197",fontSize:10,fontWeight:"700"},bottomOn:{color:"#C29BFF",fontSize:10,fontWeight:"900"}});
