@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 type Post = { id:string; body:string; created_at:string; author_id:string; username:string; display_name?:string; comment_count:number };
@@ -14,8 +15,9 @@ export default function CommunityScreen(){
     const data=await response.json(); if(!response.ok)throw new Error(data.message||data.error||"요청에 실패했어요."); return data;
   },[token]);
   const load=useCallback(async(bearer=token)=>{const data=await request("/api/v1/community/feed","GET",undefined,bearer);setPosts(data.items||[]);},[request,token]);
+  useEffect(()=>{let active=true;Promise.all([AsyncStorage.getItem("lantern.auth.token"),AsyncStorage.getItem("lantern.auth.user")]).then(([savedToken,savedUser])=>{if(!active||!savedToken)return;setToken(savedToken);if(savedUser){try{setUserId(JSON.parse(savedUser).id||"");}catch{}}}).catch(e=>{if(active)setError(e.message||"계정 정보를 불러오지 못했어요.");});return()=>{active=false;};},[]);
   useEffect(()=>{if(token)load().catch(e=>setError(e.message));},[token,load]);
-  async function login(){setBusy(true);setError("");try{const d=await request("/api/v1/auth/login","POST",{email,password},"");setUserId(d.user.id);setToken(d.token);await load(d.token);}catch(e:any){setError(e.message||"로그인에 실패했어요.");}finally{setBusy(false);}}
+  async function login(){setBusy(true);setError("");try{const d=await request("/api/v1/auth/login","POST",{email,password},"");setUserId(d.user.id);setToken(d.token);await AsyncStorage.setItem("lantern.auth.token",d.token);await AsyncStorage.setItem("lantern.auth.user",JSON.stringify(d.user));await load(d.token);}catch(e:any){setError(e.message||"로그인에 실패했어요.");}finally{setBusy(false);}}
   async function publish(){if(!body.trim())return;setBusy(true);setError("");try{await request("/api/v1/community/posts","POST",{body:body.trim()});setBody("");await load();}catch(e:any){setError(e.message||"게시하지 못했어요.");}finally{setBusy(false);}}
   async function remove(post:Post){try{await request("/api/v1/community/posts/"+post.id,"DELETE");setPosts(p=>p.filter(x=>x.id!==post.id));}catch(e:any){Alert.alert("삭제 실패",e.message);}}
   async function report(post:Post){try{await request("/api/v1/reports","POST",{targetType:"post",targetId:post.id,reason:"other",details:"커뮤니티 게시물 신고"});Alert.alert("신고 접수","운영팀 검토 대기열에 전달했어요.");}catch(e:any){Alert.alert("신고 실패",e.message);}}
