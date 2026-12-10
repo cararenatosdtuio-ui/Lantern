@@ -46,7 +46,7 @@ export function registerPlatformFeatureRoutes(app: Express, pool: Pool | null, a
     const cursor = typeof req.query.before === "string" ? req.query.before : null;
     const viewer = typeof req.headers.authorization === "string" ? null : null;
     const result = await pool.query(
-      `SELECT p.id,p.body,p.attachment_url,p.created_at,u.id AS author_id,u.username,u.display_name,
+      `SELECT p.id,p.body,p.attachment_url,p.created_at,u.id AS author_id,u.username,u.display_name,u.verified_at AS author_verified_at,
         (SELECT COUNT(*)::int FROM community_comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count
        FROM community_posts p JOIN users u ON u.id=p.author_id
        WHERE p.status='published' AND ($1::timestamptz IS NULL OR p.created_at<$1)
