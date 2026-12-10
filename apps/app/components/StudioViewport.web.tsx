@@ -2,43 +2,112 @@ import React, { useEffect, useRef } from "react";
 import { View } from "react-native";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-export type SceneObject={id:string;type:"Block"|"Spawn"|"Light";name:string;x:number;y:number;z:number;sx:number;sy:number;sz:number;color:string};
-type Props={objects:SceneObject[];selected:string|null;onSelect:(id:string|null)=>void};
-export default function StudioViewport({objects,selected,onSelect}:Props){
- const host=useRef<any>(null), group=useRef<THREE.Group|null>(null), invalidate=useRef<()=>void>(()=>{});
- const latest=useRef({objects,selected,onSelect}); latest.current={objects,selected,onSelect};
- useEffect(()=>{
-  const el=host.current as HTMLElement|null;if(!el)return;
-  const scene=new THREE.Scene();scene.background=new THREE.Color("#11101d");scene.fog=new THREE.Fog("#11101d",45,130);
-  const camera=new THREE.PerspectiveCamera(55,1,.1,300);camera.position.set(17,14,20);
-  const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.domElement.style.cssText="width:100%;height:100%;display:block;outline:none;touch-action:none";el.appendChild(renderer.domElement);
-  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1,0);controls.maxPolarAngle=Math.PI*.49;
-  scene.add(new THREE.HemisphereLight(0xc9c5ff,0x30243b,2));
-  const sun=new THREE.DirectionalLight(0xffffff,2.4);sun.position.set(9,18,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:"#242033",roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;floor.receiveShadow=true;scene.add(floor);
-  const grid=new THREE.GridHelper(100,100,"#62547d","#373047");grid.position.y=-.02;scene.add(grid);
-  const content=new THREE.Group();scene.add(content);group.current=content;
-  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
-  const handle=(e:PointerEvent)=>{const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(content.children,true).find(x=>x.object.userData.objectId);latest.current.onSelect(hit?hit.object.userData.objectId:null);};
-  renderer.domElement.addEventListener("pointerdown",handle);
-  const resize=()=>{const w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
-  const ro=new ResizeObserver(resize);ro.observe(el);resize();
-  let frame=0;const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
-  invalidate.current=()=>{};
-  return()=>{cancelAnimationFrame(frame);ro.disconnect();renderer.domElement.removeEventListener("pointerdown",handle);controls.dispose();content.traverse(o=>{const m=o as THREE.Mesh;m.geometry?.dispose();if(Array.isArray(m.material))m.material.forEach(x=>x.dispose());else m.material?.dispose();});floor.geometry.dispose();(floor.material as THREE.Material).dispose();renderer.dispose();if(renderer.domElement.parentElement===el)el.removeChild(renderer.domElement);group.current=null;};
- },[]);
- useEffect(()=>{
-  const g=group.current;if(!g)return;
-  while(g.children.length){const o=g.children[0];g.remove(o);o.traverse(n=>{const m=n as THREE.Mesh;m.geometry?.dispose();if(Array.isArray(m.material))m.material.forEach(x=>x.dispose());else m.material?.dispose();});}
-  for(const item of objects){
-   const geometry=item.type==="Spawn"?new THREE.CylinderGeometry(Math.max(item.sx,item.sz)*.5,Math.max(item.sx,item.sz)*.5,.25,32):item.type==="Light"?new THREE.SphereGeometry(.45,20,16):new THREE.BoxGeometry(Math.max(.1,item.sx),Math.max(.1,item.sy),Math.max(.1,item.sz));
-   const material=new THREE.MeshStandardMaterial({color:item.color,roughness:.62,emissive:item.type==="Light"?item.color:"#000000",emissiveIntensity:item.type==="Light"?.45:0});
-   const mesh=new THREE.Mesh(geometry,material);mesh.position.set(item.x,item.y+(item.type==="Spawn"?.13:0),item.z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.objectId=item.id;
-   if(item.id===selected){const edges=new THREE.EdgesGeometry(geometry);const outline=new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color:"#FFFFFF"}));mesh.add(outline);}
-   g.add(mesh);
-   if(item.type==="Light"){const light=new THREE.PointLight(item.color,18,14);light.position.copy(mesh.position);g.add(light);}
-  }
- },[objects,selected]);
- return <View ref={(node:any)=>{host.current=node;}} style={{flex:1,minHeight:280,backgroundColor:"#11101d",borderRadius:10,overflow:"hidden"}}/>;
+import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
+
+export type SceneObject = {
+  id:string; type:"Block"|"Spawn"|"Light"; name:string;
+  x:number;y:number;z:number;sx:number;sy:number;sz:number;color:string;
+  rx?:number;ry?:number;rz?:number;
+};
+export type TransformMode = "translate"|"rotate"|"scale";
+type Props = {
+  objects:SceneObject[];selected:string|null;onSelect:(id:string|null)=>void;
+  mode?:TransformMode;onTransform?:(id:string,patch:Partial<SceneObject>)=>void;
+};
+
+export default function StudioViewport({objects,selected,onSelect,mode="translate",onTransform}:Props){
+  const host=useRef<any>(null);
+  const latest=useRef({objects,selected,mode,onSelect,onTransform});
+  latest.current={objects,selected,mode,onSelect,onTransform};
+
+  useEffect(()=>{
+    const el=host.current as HTMLElement|null;
+    if(!el)return;
+    let renderer:THREE.WebGLRenderer;
+    try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch{return;}
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    renderer.shadowMap.enabled=true;
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.domElement.style.cssText="width:100%;height:100%;display:block;outline:none;touch-action:none";
+    el.appendChild(renderer.domElement);
+
+    const scene=new THREE.Scene();
+    scene.background=new THREE.Color("#11101d");
+    const camera=new THREE.PerspectiveCamera(48,1,.1,400);
+    camera.position.set(18,16,22);
+    const orbit=new OrbitControls(camera,renderer.domElement);
+    orbit.enableDamping=true;orbit.target.set(0,1,0);orbit.maxPolarAngle=Math.PI*.49;
+    scene.add(new THREE.HemisphereLight(0xdcd2ff,0x292337,2));
+    const sun=new THREE.DirectionalLight(0xffffff,2.2);
+    sun.position.set(12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:"#252236",roughness:.94}));
+    floor.rotation.x=-Math.PI/2;floor.position.y=-.06;floor.receiveShadow=true;scene.add(floor);
+    const grid=new THREE.GridHelper(100,100,"#80689d","#42394f");grid.position.y=-.045;scene.add(grid);
+
+    const content=new THREE.Group();scene.add(content);
+    const byId=new Map<string,THREE.Object3D>();
+    const pickables:THREE.Object3D[]=[];
+    for(const item of latest.current.objects){
+      const geometry=item.type==="Spawn"?new THREE.CylinderGeometry(.5,.5,.12,32):item.type==="Light"?new THREE.SphereGeometry(.5,24,18):new THREE.BoxGeometry(1,1,1);
+      const material=new THREE.MeshStandardMaterial({color:item.color,roughness:.58,metalness:.08,emissive:item.type==="Light"?item.color:"#000000",emissiveIntensity:item.type==="Light"?.34:0});
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.position.set(item.x,item.y,item.z);
+      mesh.scale.set(item.sx,item.sy,item.sz);
+      mesh.rotation.set(item.rx||0,item.ry||0,item.rz||0);
+      mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.sceneId=item.id;
+      content.add(mesh);byId.set(item.id,mesh);pickables.push(mesh);
+      if(item.type==="Light"){const point=new THREE.PointLight(item.color,18,16);mesh.add(point);}
+    }
+
+    const gizmo=new TransformControls(camera,renderer.domElement);
+    gizmo.setMode(latest.current.mode);gizmo.setSize(1.05);scene.add(gizmo.getHelper());
+    const selectedMesh=latest.current.selected?byId.get(latest.current.selected):null;
+    if(selectedMesh)gizmo.attach(selectedMesh);
+    gizmo.addEventListener("dragging-changed",(event:any)=>{orbit.enabled=!event.value;});
+    gizmo.addEventListener("mouseUp",()=>{
+      const object=gizmo.object;
+      const id=object?.userData.sceneId as string|undefined;
+      if(!object||!id)return;
+      latest.current.onTransform?.(id,{
+        x:+object.position.x.toFixed(3),y:+object.position.y.toFixed(3),z:+object.position.z.toFixed(3),
+        sx:+object.scale.x.toFixed(3),sy:+object.scale.y.toFixed(3),sz:+object.scale.z.toFixed(3),
+        rx:+object.rotation.x.toFixed(4),ry:+object.rotation.y.toFixed(4),rz:+object.rotation.z.toFixed(4)
+      });
+    });
+
+    const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+    const pick=(event:PointerEvent)=>{
+      if(gizmo.dragging)return;
+      const rect=renderer.domElement.getBoundingClientRect();
+      pointer.set((event.clientX-rect.left)/rect.width*2-1,-((event.clientY-rect.top)/rect.height*2-1));
+      raycaster.setFromCamera(pointer,camera);
+      const intersections=raycaster.intersectObjects(pickables,false);
+      latest.current.onSelect(intersections.length?String(intersections[0].object.userData.sceneId):null);
+    };
+    renderer.domElement.addEventListener("pointerdown",pick);
+
+    const resize=()=>{
+      const width=Math.max(el.clientWidth,1),height=Math.max(el.clientHeight,1);
+      camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height,false);
+    };
+    const observer=new ResizeObserver(resize);observer.observe(el);resize();
+    let frame=0;
+    const animate=()=>{frame=requestAnimationFrame(animate);orbit.update();renderer.render(scene,camera);};animate();
+
+    return()=>{
+      cancelAnimationFrame(frame);observer.disconnect();
+      renderer.domElement.removeEventListener("pointerdown",pick);
+      gizmo.detach();gizmo.dispose();orbit.dispose();
+      scene.traverse((node)=>{
+        const mesh=node as THREE.Mesh;mesh.geometry?.dispose();
+        const material=mesh.material;
+        if(Array.isArray(material))material.forEach(m=>m.dispose());
+        else material?.dispose();
+      });
+      renderer.dispose();
+      if(renderer.domElement.parentElement===el)el.removeChild(renderer.domElement);
+    };
+  },[objects,selected,mode,onSelect,onTransform]);
+
+  return <View ref={(node:any)=>{host.current=node;}} style={{flex:1,minHeight:420,borderRadius:12,overflow:"hidden",backgroundColor:"#11101d"}}/>;
 }
