@@ -5,9 +5,9 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 
 export type SceneObject = {
-  id:string; type:"Block"|"Spawn"|"Light"; name:string;
+  id:string; type:"Block"|"Sphere"|"Cylinder"|"Cone"|"Wedge"|"Plane"|"Spawn"|"Light"; name:string;
   x:number;y:number;z:number;sx:number;sy:number;sz:number;color:string;
-  rx?:number;ry?:number;rz?:number;
+  rx?:number;ry?:number;rz?:number;roughness?:number;metalness?:number;opacity?:number;
 };
 export type TransformMode = "translate"|"rotate"|"scale";
 type Props = {
@@ -48,12 +48,18 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
     const byId=new Map<string,THREE.Object3D>();
     const pickables:THREE.Object3D[]=[];
     for(const item of latest.current.objects){
-      const geometry=item.type==="Spawn"?new THREE.CylinderGeometry(.5,.5,.12,32):item.type==="Light"?new THREE.SphereGeometry(.5,24,18):new THREE.BoxGeometry(1,1,1);
-      const material=new THREE.MeshStandardMaterial({color:item.color,roughness:.58,metalness:.08,emissive:item.type==="Light"?item.color:"#000000",emissiveIntensity:item.type==="Light"?.34:0});
+      const geometry=item.type==="Spawn"?new THREE.CylinderGeometry(.5,.5,.12,32)
+        :item.type==="Light"||item.type==="Sphere"?new THREE.SphereGeometry(.5,28,20)
+        :item.type==="Cylinder"?new THREE.CylinderGeometry(.5,.5,1,28)
+        :item.type==="Cone"||item.type==="Wedge"?new THREE.ConeGeometry(.58,1, item.type==="Wedge"?4:28)
+        :item.type==="Plane"?new THREE.PlaneGeometry(1,1)
+        :new THREE.BoxGeometry(1,1,1);
+      const material=new THREE.MeshStandardMaterial({color:item.color,roughness:item.roughness??.58,metalness:item.metalness??.08,transparent:(item.opacity??1)<1,opacity:item.opacity??1,emissive:item.type==="Light"?item.color:"#000000",emissiveIntensity:item.type==="Light"?.34:0,side:item.type==="Plane"?THREE.DoubleSide:THREE.FrontSide});
       const mesh=new THREE.Mesh(geometry,material);
       mesh.position.set(item.x,item.y,item.z);
       mesh.scale.set(item.sx,item.sy,item.sz);
       mesh.rotation.set(item.rx||0,item.ry||0,item.rz||0);
+      if(item.type==="Plane")mesh.rotation.x+=-Math.PI/2;
       mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.sceneId=item.id;
       content.add(mesh);byId.set(item.id,mesh);pickables.push(mesh);
       if(item.type==="Light"){const point=new THREE.PointLight(item.color,18,16);mesh.add(point);}

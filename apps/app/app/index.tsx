@@ -124,12 +124,12 @@ export default function Home(){
     <View style={s.topbar}>
       <Pressable onPress={()=>go("/")}><Logo/></Pressable>
       <View style={s.searchBox}>
-        <Ionicons name="search" size={18} color="#77737F"/>
+        <Ionicons name="search" size={18} color="#A69BB5"/>
         <TextInput style={s.searchInput} value={query} onChangeText={setQuery} placeholder="게임과 크리에이터 검색" placeholderTextColor="#8B8792" returnKeyType="search"/>
         {query.length>0&&<Pressable onPress={()=>setQuery("")}><Ionicons name="close-circle" size={17} color="#9994A0"/></Pressable>}
       </View>
       <View style={s.topActions}>
-        <Pressable style={s.topIconButton} onPress={()=>go("/wallet")}><Ionicons name="wallet-outline" size={19} color="#403B49"/></Pressable>
+        <Pressable style={s.topIconButton} onPress={()=>go("/wallet")}><Ionicons name="wallet-outline" size={19} color="#D8C9EE"/></Pressable>
         {profile?<Pressable style={s.accountButton} onPress={()=>go("/account")}>
           <View style={s.topAvatar}><Text style={s.topAvatarText}>{(profile.display_name||profile.username).slice(0,1).toUpperCase()}</Text></View>
           {!compact&&<View><View style={s.topAccountNameRow}><Text style={s.topAccountName}>{profile.display_name||profile.username}</Text>{profile.verified_at&&<VerifiedBadge size={12}/>}</View><Text style={s.topHandle}>@{profile.username}</Text></View>}
@@ -141,7 +141,7 @@ export default function Home(){
       {!compact&&<View style={s.sidebar}>
         <Text style={s.sideHeading}>둘러보기</Text>
         <Pressable style={s.sideActive}><Ionicons name="home" size={19} color="#FFFFFF"/><Text style={s.sideActiveText}>홈</Text></Pressable>
-        <Pressable style={s.sideItem} onPress={()=>{setGenre("");setQuery("");}}><Ionicons name="compass-outline" size={19} color="#686471"/><Text style={s.sideText}>발견</Text></Pressable>
+        <Pressable style={s.sideItem} onPress={()=>{setGenre("");setQuery("");}}><Ionicons name="compass-outline" size={19} color="#AAA0B4"/><Text style={s.sideText}>발견</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/friends")}><Ionicons name="people-outline" size={19} color="#686471"/><Text style={s.sideText}>친구</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/groups")}><Ionicons name="people-circle-outline" size={19} color="#686471"/><Text style={s.sideText}>그룹</Text></Pressable>
         <View style={s.sideDivider}/>
@@ -164,7 +164,7 @@ export default function Home(){
           {[
             ["홈","home","/"],["친구","people-outline","/friends"],["그룹","people-circle-outline","/groups"],
             ["아바타","person-circle-outline","/avatar"],["마켓","shirt-outline","/market"],["Studio","cube-outline","/studio"]
-          ].map(([label,icon,path])=><Pressable key={path} style={s.mobileNavItem} onPress={()=>go(path)}><Ionicons name={icon as never} size={17} color="#5F5A68"/><Text style={s.mobileNavText}>{label}</Text></Pressable>)}
+          ].map(([label,icon,path])=><Pressable key={path} style={s.mobileNavItem} onPress={()=>go(path)}><Ionicons name={icon as never} size={17} color="#C7BDD2"/><Text style={s.mobileNavText}>{label}</Text></Pressable>)}
         </ScrollView>}
 
         <View style={s.welcomeRow}>
@@ -173,7 +173,7 @@ export default function Home(){
             <View style={s.greetingRow}><Text style={s.welcomeTitle}>{profile?(profile.display_name||profile.username)+"님, 반가워요!":"새로운 세계를 만나보세요."}</Text>{(profile?.verified_at||profile?.role==="developer"||profile?.role==="admin")&&<VerifiedBadge size={18}/>}</View>
             <Text style={s.welcomeSub}>플레이하고, 친구를 만나고, 나만의 게임을 만들어 보세요.</Text>
           </View>
-          <Pressable style={s.refreshButton} onPress={loadGames}><Ionicons name="refresh" size={17} color="#514A5D"/><Text style={s.refreshText}>새로고침</Text></Pressable>
+          <Pressable style={s.refreshButton} onPress={loadGames}><Ionicons name="refresh" size={17} color="#C9B8E4"/><Text style={s.refreshText}>새로고침</Text></Pressable>
         </View>
 
         <View style={s.heroBanner}>
@@ -239,46 +239,46 @@ export default function Home(){
 }
 
 const s=StyleSheet.create({
-  safe:{flex:1,backgroundColor:"#F4F5F7"},
-  topbar:{height:62,backgroundColor:"#FFFFFF",borderBottomWidth:1,borderColor:"#E5E5E9",paddingHorizontal:16,flexDirection:"row",alignItems:"center",gap:20},
-  logoWrap:{flexDirection:"row",alignItems:"center",gap:9},logoIcon:{width:34,height:34,borderRadius:11,backgroundColor:"#8158C5",alignItems:"center",justifyContent:"center"},logoText:{fontSize:16,fontWeight:"900",letterSpacing:1.2,color:"#27242F"},
-  searchBox:{height:39,flex:1,maxWidth:560,backgroundColor:"#F1F1F4",borderRadius:10,paddingHorizontal:12,flexDirection:"row",alignItems:"center",gap:9},
-  searchInput:{flex:1,minWidth:0,color:"#2B2932",fontSize:12},
+  safe:{flex:1,backgroundColor:"#090810"},
+  topbar:{height:62,backgroundColor:"#100D17",borderBottomWidth:1,borderColor:"#282235",paddingHorizontal:16,flexDirection:"row",alignItems:"center",gap:20},
+  logoWrap:{flexDirection:"row",alignItems:"center",gap:9},logoIcon:{width:34,height:34,borderRadius:11,backgroundColor:"#8158C5",alignItems:"center",justifyContent:"center"},logoText:{fontSize:16,fontWeight:"900",letterSpacing:1.2,color:"#F8F5FF"},
+  searchBox:{height:39,flex:1,maxWidth:560,backgroundColor:"#1A1523",borderWidth:1,borderColor:"#342744",borderRadius:10,paddingHorizontal:12,flexDirection:"row",alignItems:"center",gap:9},
+  searchInput:{flex:1,minWidth:0,color:"#F4EFF9",fontSize:12},
   topActions:{flexDirection:"row",alignItems:"center",gap:12,marginLeft:"auto"},
-  topIconButton:{width:36,height:36,borderRadius:10,backgroundColor:"#F0EFF3",alignItems:"center",justifyContent:"center"},
-  accountButton:{flexDirection:"row",alignItems:"center",gap:8},topAvatar:{width:34,height:34,borderRadius:12,backgroundColor:"#E8DDF8",alignItems:"center",justifyContent:"center"},topAvatarText:{color:"#7046A9",fontWeight:"900"},
-  topAccountNameRow:{flexDirection:"row",alignItems:"center"},topAccountName:{fontSize:11,fontWeight:"900",color:"#37333F"},topHandle:{fontSize:9,color:"#898491",marginTop:2},
+  topIconButton:{width:36,height:36,borderRadius:10,backgroundColor:"#211A2B",alignItems:"center",justifyContent:"center"},
+  accountButton:{flexDirection:"row",alignItems:"center",gap:8},topAvatar:{width:34,height:34,borderRadius:12,backgroundColor:"#493461",alignItems:"center",justifyContent:"center"},topAvatarText:{color:"#F0E5FF",fontWeight:"900"},
+  topAccountNameRow:{flexDirection:"row",alignItems:"center"},topAccountName:{fontSize:11,fontWeight:"900",color:"#F1ECF8"},topHandle:{fontSize:9,color:"#968BA3",marginTop:2},
   signIn:{backgroundColor:"#8158C5",paddingHorizontal:16,paddingVertical:10,borderRadius:9},signInText:{color:"#FFFFFF",fontSize:11,fontWeight:"900"},
-  appBody:{flex:1,flexDirection:"row"},
-  sidebar:{width:220,backgroundColor:"#FFFFFF",borderRightWidth:1,borderColor:"#E5E5E9",padding:15},
-  sideHeading:{color:"#A29EAA",fontSize:9,fontWeight:"900",letterSpacing:1.1,marginTop:16,marginBottom:8,paddingHorizontal:9},
+  appBody:{flex:1,flexDirection:"row",backgroundColor:"#090810"},
+  sidebar:{width:220,backgroundColor:"#100D17",borderRightWidth:1,borderColor:"#282235",padding:15},
+  sideHeading:{color:"#82788F",fontSize:9,fontWeight:"900",letterSpacing:1.1,marginTop:16,marginBottom:8,paddingHorizontal:9},
   sideActive:{height:43,borderRadius:9,backgroundColor:"#8058C5",flexDirection:"row",alignItems:"center",gap:12,paddingHorizontal:12},
   sideActiveText:{color:"#FFFFFF",fontSize:12,fontWeight:"900"},
   sideItem:{height:43,borderRadius:9,flexDirection:"row",alignItems:"center",gap:12,paddingHorizontal:12,marginTop:2},
-  sideText:{color:"#5E5A66",fontSize:11,fontWeight:"700"},
-  sideDivider:{height:1,backgroundColor:"#ECEBF0",marginVertical:9},
-  sidebarBottom:{marginTop:"auto"},sidebarBanner:{backgroundColor:"#F2ECFB",borderRadius:12,padding:13},bannerTitle:{color:"#393143",fontSize:11,fontWeight:"900",marginTop:9},bannerText:{color:"#81778F",fontSize:9,lineHeight:15,marginTop:4},bannerButton:{backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#D8C9EF",borderRadius:8,padding:9,alignItems:"center",marginTop:11},bannerButtonText:{color:"#7551B3",fontSize:10,fontWeight:"900"},copyright:{fontSize:8,color:"#AAA6B1",marginTop:20,textAlign:"center"},
-  mainScroll:{flex:1},mainContent:{width:"100%",maxWidth:1280,alignSelf:"center",padding:20,paddingBottom:55},
-  mobileNav:{gap:8,paddingBottom:18},mobileNavItem:{flexDirection:"row",alignItems:"center",gap:6,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E3E1E8",paddingHorizontal:13,paddingVertical:9,borderRadius:10},mobileNavText:{fontSize:10,color:"#5E5968",fontWeight:"800"},
-  welcomeRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:18},overline:{color:"#8661C1",fontSize:9,fontWeight:"900",letterSpacing:1.7},greetingRow:{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"wrap"},welcomeTitle:{fontSize:24,fontWeight:"900",color:"#25232D",marginTop:5},welcomeSub:{fontSize:11,color:"#87828E",marginTop:5},refreshButton:{flexDirection:"row",alignItems:"center",gap:6,paddingHorizontal:11,paddingVertical:9,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E5E4E9",borderRadius:9},refreshText:{fontSize:9,color:"#5E5968",fontWeight:"800"},
+  sideText:{color:"#B9B0C5",fontSize:11,fontWeight:"700"},
+  sideDivider:{height:1,backgroundColor:"#282235",marginVertical:9},
+  sidebarBottom:{marginTop:"auto"},sidebarBanner:{backgroundColor:"#211A2B",borderWidth:1,borderColor:"#382B4A",borderRadius:12,padding:13},bannerTitle:{color:"#F0E9F8",fontSize:11,fontWeight:"900",marginTop:9},bannerText:{color:"#A49BAF",fontSize:9,lineHeight:15,marginTop:4},bannerButton:{backgroundColor:"#34264A",borderWidth:1,borderColor:"#584271",borderRadius:8,padding:9,alignItems:"center",marginTop:11},bannerButtonText:{color:"#E5D6FA",fontSize:10,fontWeight:"900"},copyright:{fontSize:8,color:"#746B80",marginTop:20,textAlign:"center"},
+  mainScroll:{flex:1,backgroundColor:"#090810"},mainContent:{width:"100%",maxWidth:1280,alignSelf:"center",padding:20,paddingBottom:55},
+  mobileNav:{gap:8,paddingBottom:18},mobileNavItem:{flexDirection:"row",alignItems:"center",gap:6,backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",paddingHorizontal:13,paddingVertical:9,borderRadius:10},mobileNavText:{fontSize:10,color:"#C7BDD2",fontWeight:"800"},
+  welcomeRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:18},overline:{color:"#B98AFF",fontSize:9,fontWeight:"900",letterSpacing:1.7},greetingRow:{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"wrap"},welcomeTitle:{fontSize:24,fontWeight:"900",color:"#F7F3FC",marginTop:5},welcomeSub:{fontSize:11,color:"#9B92A6",marginTop:5},refreshButton:{flexDirection:"row",alignItems:"center",gap:6,paddingHorizontal:11,paddingVertical:9,backgroundColor:"#211A2B",borderWidth:1,borderColor:"#3B2E4C",borderRadius:9},refreshText:{fontSize:9,color:"#D8C9EE",fontWeight:"800"},
   heroBanner:{backgroundColor:"#34264A",borderRadius:16,padding:25,flexDirection:"row",alignItems:"center",justifyContent:"space-between",overflow:"hidden",marginBottom:24,minHeight:220},
   heroTextWrap:{flex:1,maxWidth:640},heroPill:{flexDirection:"row",alignItems:"center",gap:6,alignSelf:"flex-start",backgroundColor:"#FFFFFF1E",borderRadius:20,paddingHorizontal:10,paddingVertical:6},heroPillText:{fontSize:8,color:"#EADFFF",fontWeight:"900",letterSpacing:1},
   heroTitle:{fontSize:30,lineHeight:39,fontWeight:"900",color:"#FFFFFF",marginTop:14},heroDescription:{fontSize:11,lineHeight:18,color:"#D4C9E0",marginTop:8,maxWidth:460},
   heroButtons:{flexDirection:"row",alignItems:"center",gap:9,marginTop:17},heroPrimary:{flexDirection:"row",alignItems:"center",gap:8,backgroundColor:"#8D65D0",paddingHorizontal:15,paddingVertical:11,borderRadius:9},heroPrimaryText:{fontSize:10,color:"#FFFFFF",fontWeight:"900"},heroSecondary:{paddingHorizontal:14,paddingVertical:10,borderRadius:9,borderWidth:1,borderColor:"#87769C"},heroSecondaryText:{fontSize:10,color:"#F0E9F8",fontWeight:"800"},
   heroCharacter:{width:220,height:190,alignItems:"center",justifyContent:"center",position:"relative"},heroHalo:{position:"absolute",width:175,height:175,borderRadius:100,backgroundColor:"#9D7BD1",opacity:.22},heroFloat:{position:"absolute",right:-4,bottom:9,flexDirection:"row",alignItems:"center",gap:7,backgroundColor:"#514166",borderWidth:1,borderColor:"#7B6598",paddingHorizontal:10,paddingVertical:8,borderRadius:9},heroFloatText:{fontSize:8,color:"#EDE5F6",fontWeight:"900",letterSpacing:1},
   miniAvatar:{width:100,height:138,alignItems:"center",justifyContent:"center"},miniHead:{position:"absolute",top:4,width:43,height:43,borderRadius:5,backgroundColor:"#F2C94C",zIndex:2},miniArms:{position:"absolute",top:52,width:86,flexDirection:"row",justifyContent:"space-between"},miniArm:{width:17,height:47,backgroundColor:"#F2C94C",borderRadius:3},miniTorso:{position:"absolute",top:49,width:51,height:48,borderRadius:3,backgroundColor:"#3478C9",zIndex:1},miniLegs:{position:"absolute",top:96,width:51,flexDirection:"row",justifyContent:"space-between"},miniLeg:{width:23,height:36,backgroundColor:"#31965B",borderRadius:3},
-  sectionHead:{flexDirection:"row",justifyContent:"space-between",alignItems:"flex-end",marginTop:4,marginBottom:12},sectionEyebrow:{color:"#938D9B",fontSize:8,fontWeight:"900",letterSpacing:1.4},sectionTitle:{color:"#282631",fontSize:18,fontWeight:"900",marginTop:4},resultCount:{fontSize:10,color:"#88838F",fontWeight:"800"},
-  genreList:{gap:8,paddingBottom:18},genreChip:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:13,paddingVertical:10,borderRadius:9,borderWidth:1,borderColor:"#E2E1E7",backgroundColor:"#FFFFFF"},genreChipActive:{backgroundColor:"#8058C5",borderColor:"#8058C5"},genreText:{fontSize:10,color:"#676271",fontWeight:"800"},genreTextActive:{color:"#FFFFFF"},
+  sectionHead:{flexDirection:"row",justifyContent:"space-between",alignItems:"flex-end",marginTop:4,marginBottom:12},sectionEyebrow:{color:"#938D9B",fontSize:8,fontWeight:"900",letterSpacing:1.4},sectionTitle:{color:"#F1ECF8",fontSize:18,fontWeight:"900",marginTop:4},resultCount:{fontSize:10,color:"#9B92A6",fontWeight:"800"},
+  genreList:{gap:8,paddingBottom:18},genreChip:{flexDirection:"row",alignItems:"center",gap:7,paddingHorizontal:13,paddingVertical:10,borderRadius:9,borderWidth:1,borderColor:"#3B3248",backgroundColor:"#17131F"},genreChipActive:{backgroundColor:"#8058C5",borderColor:"#8058C5"},genreText:{fontSize:10,color:"#B9B0C5",fontWeight:"800"},genreTextActive:{color:"#FFFFFF"},
   gameGrid:{flexDirection:"row",flexWrap:"wrap",gap:13},
-  gameCard:{width:"31.7%",minWidth:205,maxWidth:340,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E5E4E9",borderRadius:13,overflow:"hidden",marginBottom:3},gameCardCompact:{width:"100%",maxWidth:"100%"},
-  gameArt:{height:148,alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden"},artGlow:{position:"absolute",width:140,height:140,borderRadius:80,backgroundColor:"#FFFFFF",opacity:.22,right:-40,top:-54},
-  gameVerified:{position:"absolute",left:9,bottom:8,flexDirection:"row",alignItems:"center",gap:4,backgroundColor:"#FFFFFFE8",borderRadius:7,paddingHorizontal:7,paddingVertical:4},gameVerifiedText:{color:"#55505F",fontSize:8,fontWeight:"900"},demoTag:{position:"absolute",right:9,top:9,backgroundColor:"#FFFFFFE8",paddingHorizontal:7,paddingVertical:4,borderRadius:6},demoTagText:{color:"#6F6878",fontSize:8,fontWeight:"900"},
-  gameInfo:{padding:11},gameTitle:{color:"#2D2934",fontSize:12,fontWeight:"900"},gameDescription:{color:"#898490",fontSize:9,lineHeight:14,minHeight:28,marginTop:4},
-  creatorRow:{flexDirection:"row",alignItems:"center",gap:5,marginTop:9},creatorAvatar:{width:20,height:20,borderRadius:7,backgroundColor:"#EEE6F8",alignItems:"center",justifyContent:"center"},creatorAvatarText:{fontSize:8,fontWeight:"900",color:"#7755B4"},creatorName:{color:"#7C7683",fontSize:8,flexShrink:1},
-  playRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginTop:10},genreTag:{color:"#77717F",fontSize:8,backgroundColor:"#F2F1F4",paddingHorizontal:7,paddingVertical:4,borderRadius:5},playLabel:{flexDirection:"row",alignItems:"center",gap:4},playText:{color:"#7852B7",fontSize:9,fontWeight:"900"},
-  stateBox:{alignItems:"center",justifyContent:"center",gap:10,padding:28,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E5E4E9",borderRadius:13},stateText:{color:"#898490",fontSize:10,textAlign:"center",lineHeight:17},retryText:{color:"#8058C5",fontSize:10,fontWeight:"900"},
-  emptyBox:{alignItems:"center",justifyContent:"center",padding:30,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E5E4E9",borderRadius:13},emptyIcon:{width:58,height:58,borderRadius:18,backgroundColor:"#F1EAFB",alignItems:"center",justifyContent:"center",marginBottom:12},emptyTitle:{fontSize:14,fontWeight:"900",color:"#33303C",marginBottom:5},emptyButton:{backgroundColor:"#8058C5",borderRadius:9,paddingHorizontal:16,paddingVertical:11,marginTop:13},emptyButtonText:{color:"#FFFFFF",fontSize:10,fontWeight:"900"},
-  shortcutGrid:{flexDirection:"row",flexWrap:"wrap",gap:11},shortcutCard:{flexGrow:1,width:"48%",minWidth:175,backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E5E4E9",borderRadius:13,padding:14},shortcutIcon:{width:42,height:42,borderRadius:13,alignItems:"center",justifyContent:"center"},shortcutTitle:{fontSize:12,color:"#302C37",fontWeight:"900",marginTop:11},shortcutDesc:{fontSize:9,color:"#898490",lineHeight:15,marginTop:5,minHeight:30},shortcutLink:{fontSize:9,color:"#7852B7",fontWeight:"900",marginTop:10},
-  profileStrip:{backgroundColor:"#FFFFFF",borderWidth:1,borderColor:"#E5E4E9",borderRadius:13,padding:12,marginTop:18,flexDirection:"row",alignItems:"center",gap:10},profileStripAvatar:{width:37,height:37,borderRadius:12,backgroundColor:"#EEE5FA",alignItems:"center",justifyContent:"center"},profileStripLetter:{color:"#7957B5",fontWeight:"900"},profileStripName:{color:"#33303A",fontSize:11,fontWeight:"900"},profileStripButton:{backgroundColor:"#F0EAF9",paddingHorizontal:12,paddingVertical:8,borderRadius:8},profileStripButtonText:{color:"#7852B7",fontSize:9,fontWeight:"900"},
-  footer:{color:"#AAA6B0",fontSize:8,textAlign:"center",letterSpacing:1,marginTop:28,marginBottom:10}
+  gameCard:{width:"31.7%",minWidth:205,maxWidth:340,backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:13,overflow:"hidden",marginBottom:3},gameCardCompact:{width:"100%",maxWidth:"100%"},
+  gameArt:{height:148,alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden"},artGlow:{position:"absolute",width:140,height:140,borderRadius:80,backgroundColor:"#FFFFFF",opacity:.12,right:-40,top:-54},
+  gameVerified:{position:"absolute",left:9,bottom:8,flexDirection:"row",alignItems:"center",gap:4,backgroundColor:"#211A2BEE",borderRadius:7,paddingHorizontal:7,paddingVertical:4},gameVerifiedText:{color:"#E4D9F2",fontSize:8,fontWeight:"900"},demoTag:{position:"absolute",right:9,top:9,backgroundColor:"#211A2BEE",paddingHorizontal:7,paddingVertical:4,borderRadius:6},demoTagText:{color:"#D4C7E4",fontSize:8,fontWeight:"900"},
+  gameInfo:{padding:11},gameTitle:{color:"#F2EDF8",fontSize:12,fontWeight:"900"},gameDescription:{color:"#9A91A5",fontSize:9,lineHeight:14,minHeight:28,marginTop:4},
+  creatorRow:{flexDirection:"row",alignItems:"center",gap:5,marginTop:9},creatorAvatar:{width:20,height:20,borderRadius:7,backgroundColor:"#382B4A",alignItems:"center",justifyContent:"center"},creatorAvatarText:{fontSize:8,fontWeight:"900",color:"#D0B6F1"},creatorName:{color:"#AAA0B4",fontSize:8,flexShrink:1},
+  playRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginTop:10},genreTag:{color:"#B6ADC0",fontSize:8,backgroundColor:"#211A2B",paddingHorizontal:7,paddingVertical:4,borderRadius:5},playLabel:{flexDirection:"row",alignItems:"center",gap:4},playText:{color:"#C8A9F1",fontSize:9,fontWeight:"900"},
+  stateBox:{alignItems:"center",justifyContent:"center",gap:10,padding:28,backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:13},stateText:{color:"#9A91A5",fontSize:10,textAlign:"center",lineHeight:17},retryText:{color:"#C8A9F1",fontSize:10,fontWeight:"900"},
+  emptyBox:{alignItems:"center",justifyContent:"center",padding:30,backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:13},emptyIcon:{width:58,height:58,borderRadius:18,backgroundColor:"#2A2038",alignItems:"center",justifyContent:"center",marginBottom:12},emptyTitle:{fontSize:14,fontWeight:"900",color:"#F2EDF8",marginBottom:5},emptyButton:{backgroundColor:"#8058C5",borderRadius:9,paddingHorizontal:16,paddingVertical:11,marginTop:13},emptyButtonText:{color:"#FFFFFF",fontSize:10,fontWeight:"900"},
+  shortcutGrid:{flexDirection:"row",flexWrap:"wrap",gap:11},shortcutCard:{flexGrow:1,width:"48%",minWidth:175,backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:13,padding:14},shortcutIcon:{width:42,height:42,borderRadius:13,alignItems:"center",justifyContent:"center"},shortcutTitle:{fontSize:12,color:"#F0EAF7",fontWeight:"900",marginTop:11},shortcutDesc:{fontSize:9,color:"#9A91A5",lineHeight:15,marginTop:5,minHeight:30},shortcutLink:{fontSize:9,color:"#C8A9F1",fontWeight:"900",marginTop:10},
+  profileStrip:{backgroundColor:"#15111F",borderWidth:1,borderColor:"#342744",borderRadius:13,padding:12,marginTop:18,flexDirection:"row",alignItems:"center",gap:10},profileStripAvatar:{width:37,height:37,borderRadius:12,backgroundColor:"#382B4A",alignItems:"center",justifyContent:"center"},profileStripLetter:{color:"#D0B6F1",fontWeight:"900"},profileStripName:{color:"#F2EDF8",fontSize:11,fontWeight:"900"},profileStripButton:{backgroundColor:"#2A2038",paddingHorizontal:12,paddingVertical:8,borderRadius:8},profileStripButtonText:{color:"#C8A9F1",fontSize:9,fontWeight:"900"},
+  footer:{color:"#746B80",fontSize:8,textAlign:"center",letterSpacing:1,marginTop:28,marginBottom:10}
 });

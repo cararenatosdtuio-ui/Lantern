@@ -32,7 +32,8 @@
     "expo-asset": "~11.0.5",
     "expo-splash-screen": "~0.29.24",
     "expo-keep-awake": "~14.0.2",
-    "expo-modules-core": "~2.2.3"
+    "expo-modules-core": "~2.2.3",
+    "expo-gl": "~15.0.5"
   },
   "devDependencies": {
     "@types/react": "~18.3.12",

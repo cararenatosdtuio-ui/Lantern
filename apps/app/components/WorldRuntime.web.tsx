@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 export type RuntimeObject = {
-  id: string; type: "Block" | "Spawn" | "Light"; name: string;
+  id: string; type: "Block" | "Sphere" | "Cylinder" | "Cone" | "Wedge" | "Plane" | "Spawn" | "Light"; name: string;
   x: number; y: number; z: number; sx: number; sy: number; sz: number; rx?:number; ry?:number; rz?:number; color: string;
 };
 type Props = { objects: RuntimeObject[] };
@@ -91,16 +91,20 @@ export default function WorldRuntime({ objects }: Props) {
         const isLight = item.type === "Light";
         const geometry = isSpawn
           ? new THREE.CylinderGeometry(Math.max(item.sx, item.sz) * 0.5, Math.max(item.sx, item.sz) * 0.5, 0.18, 28)
-          : isLight ? new THREE.SphereGeometry(0.42, 20, 16)
-          : new THREE.BoxGeometry(Math.max(0.1, item.sx), Math.max(0.1, item.sy), Math.max(0.1, item.sz));
+          : isLight || item.type === "Sphere" ? new THREE.SphereGeometry(0.5, 28, 20)
+          : item.type === "Cylinder" ? new THREE.CylinderGeometry(0.5, 0.5, 1, 28)
+          : item.type === "Cone" || item.type === "Wedge" ? new THREE.ConeGeometry(0.58, 1, item.type === "Wedge" ? 4 : 28)
+          : item.type === "Plane" ? new THREE.PlaneGeometry(1, 1)
+          : new THREE.BoxGeometry(1, 1, 1);
         const material = new THREE.MeshStandardMaterial({
-          color: item.color, roughness: 0.64,
+          color: item.color, roughness: item.roughness ?? 0.64, metalness:item.metalness ?? 0.05, transparent:(item.opacity ?? 1)<1, opacity:item.opacity ?? 1,
           emissive: isLight ? item.color : "#000000",
           emissiveIntensity: isLight ? 0.5 : 0
         });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(item.x, item.y + (isSpawn ? 0.1 : 0), item.z);
         mesh.rotation.set(item.rx ?? 0, item.ry ?? 0, item.rz ?? 0);
+        if (item.type === "Plane") mesh.rotation.x += -Math.PI / 2;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.userData.objectId = item.id;
