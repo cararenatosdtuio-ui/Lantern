@@ -39,11 +39,11 @@ const passwordResetConfirmSchema = z.object({ token: z.string().min(32).max(200)
 const worldSchema = z.object({ title: z.string().trim().min(3).max(60), description: z.string().trim().max(2000).default(""), genre: z.enum(["ADVENTURE","RACING","SIMULATION","ACTION","ROLEPLAY","PUZZLE","OTHER"]).default("OTHER"), visibility: z.enum(["public","private"]).default("private") });
 
 const sceneSchema = z.object({ objects: z.array(z.object({
-  id: z.string().min(1).max(80), type: z.enum(["Block","Spawn","Light"]), name: z.string().min(1).max(80),
+  id: z.string().min(1).max(80), type: z.enum(["Baseplate","Block","Sphere","Cylinder","Cone","Wedge","Plane","Spawn","Light"]), name: z.string().min(1).max(80),
   x: z.number().finite().min(-10000).max(10000), y: z.number().finite().min(-10000).max(10000), z: z.number().finite().min(-10000).max(10000),
   sx: z.number().finite().min(0.1).max(1000), sy: z.number().finite().min(0.1).max(1000), sz: z.number().finite().min(0.1).max(1000),
   rx: z.number().finite().default(0), ry: z.number().finite().default(0), rz: z.number().finite().default(0),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/)
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/), roughness:z.number().finite().min(0).max(1).optional(), metalness:z.number().finite().min(0).max(1).optional(), opacity:z.number().finite().min(0).max(1).optional()
 })).max(2000) });
 
 const orderSchema = z.object({ amount: z.number().int().min(1000).max(1000000), productName: z.string().trim().min(1).max(80) });
@@ -332,7 +332,12 @@ app.post("/api/v1/worlds", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
   const parsed = worldSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "INVALID_WORLD", details: parsed.error.flatten() });
-  const r = await pool.query("INSERT INTO worlds(owner_id,title,description,genre,visibility,status) VALUES($1,$2,$3,$4,$5,'draft') RETURNING *", [(req as any).user.sub,parsed.data.title,parsed.data.description,parsed.data.genre,parsed.data.visibility]);
+  const starterScene = { version: 1, objects: [
+    { id: "lantern-baseplate", type: "Baseplate", name: "Baseplate", x: 0, y: -0.5, z: 0, sx: 512, sy: 1, sz: 512, rx: 0, ry: 0, rz: 0, color: "#607D91", roughness: 0.9, metalness: 0, opacity: 1 },
+    { id: "lantern-spawn", type: "Spawn", name: "SpawnLocation", x: 0, y: 0.12, z: 0, sx: 6, sy: 0.24, sz: 6, rx: 0, ry: 0, rz: 0, color: "#45D39A", roughness: 0.65, metalness: 0.05, opacity: 1 },
+    { id: "lantern-world-light", type: "Light", name: "WorldLight", x: 8, y: 18, z: 6, sx: 1, sy: 1, sz: 1, rx: 0, ry: 0, rz: 0, color: "#FFE6B5", roughness: 0.3, metalness: 0, opacity: 1 }
+  ] };
+  const r = await pool.query("INSERT INTO worlds(owner_id,title,description,genre,visibility,status,scene_data) VALUES($1,$2,$3,$4,$5,'draft',$6::jsonb) RETURNING *", [(req as any).user.sub,parsed.data.title,parsed.data.description,parsed.data.genre,parsed.data.visibility,JSON.stringify(starterScene)]);
   return res.status(201).json({ world: r.rows[0] });
 });
 app.patch("/api/v1/worlds/:id", auth, async (req, res) => {
