@@ -3,13 +3,30 @@
     "name": "LANTERN",
     "slug": "lantern-platform",
     "scheme": "lantern",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "ios": { "supportsTablet": true, "bundleIdentifier": "com.lantern.platform" },
-    "android": { "package": "com.lantern.platform", "adaptiveIcon": { "backgroundColor": "#090810" } },
-    "web": { "bundler": "metro", "name": "LANTERN" },
-    "plugins": ["expo-router"]
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lantern.platform",
+      "buildNumber": "2"
+    },
+    "android": {
+      "package": "com.lantern.platform",
+      "adaptiveIcon": {
+        "backgroundColor": "#090810"
+      },
+      "versionCode": 2
+    },
+    "web": {
+      "bundler": "metro",
+      "name": "LANTERN",
+      "output": "static",
+      "description": "LANTERN - Create, play and connect in worlds made by creators."
+    },
+    "plugins": [
+      "expo-router"
+    ]
   }
 }
