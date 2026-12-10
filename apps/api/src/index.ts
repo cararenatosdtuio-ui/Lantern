@@ -64,7 +64,7 @@ async function auth(req: express.Request, res: express.Response, next: express.N
   } catch { return res.status(401).json({ error: "INVALID_TOKEN" }); }
 }
 async function admin(req: express.Request, res: express.Response, next: express.NextFunction) {
-  const token = req.headers.authorization?.replace(/^Bearer\\s+/i, "");
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");
   if (!token || !JWT_SECRET) return res.status(401).json({ error: "UNAUTHORIZED" });
   if (!pool) return dbRequired(res);
   try {
@@ -112,7 +112,7 @@ app.get("/api/v1/games", async (req, res) => {
   const genre = typeof req.query.genre === "string" ? req.query.genre.toUpperCase() : "";
   if (genre && !allowedGenres.includes(genre)) return res.status(400).json({ error: "INVALID_GENRE" });
   const result = await pool.query(
-    `SELECT w.id,w.title,w.description,w.genre,w.created_at,u.username AS creator
+    `SELECT w.id,w.title,w.description,w.genre,w.created_at,w.verified_at,u.username AS creator
      FROM worlds w JOIN users u ON u.id=w.owner_id
      WHERE w.visibility='public' AND w.status='published'
        AND ($1='' OR w.title ILIKE '%'||$1||'%' OR w.description ILIKE '%'||$1||'%')
@@ -125,7 +125,8 @@ app.get("/api/v1/games", async (req, res) => {
 app.get("/api/v1/games/:id", async (req, res) => {
   if (!pool) { const world = demoWorlds.find(w => w.id === req.params.id); return world ? res.json({ ...world, playable: false, scene_data: null }) : res.status(404).json({ error: "WORLD_NOT_FOUND" }); }
   const result = await pool.query(
-    `SELECT w.id,w.title,w.description,w.genre,w.scene_data,w.created_at,u.username AS creator
+    `SELECT w.id,w.title,w.description,w.genre,w.scene_data,w.created_at,w.verified_at,u.username AS creator,
+       (SELECT COUNT(*)::int FROM world_presence p WHERE p.world_id=w.id AND p.last_seen>=NOW()-INTERVAL '90 seconds') AS concurrent_players
      FROM worlds w JOIN users u ON u.id=w.owner_id
      WHERE w.id=$1 AND w.visibility='public' AND w.status='published'`,
     [req.params.id]
@@ -400,7 +401,6 @@ app.use((_req,res)=>res.status(404).json({error:"NOT_FOUND"}));
 async function bootstrapDeveloperAccount() {
   if (!pool) return;
   const accounts = [
-    { username: process.env.LANTERN_DEVELOPER_USERNAME, email: process.env.LANTERN_DEVELOPER_EMAIL?.toLowerCase(), password: process.env.LANTERN_DEVELOPER_PASSWORD },
     { username: process.env.LANTERN_SECOND_DEVELOPER_USERNAME, email: process.env.LANTERN_SECOND_DEVELOPER_EMAIL?.toLowerCase(), password: process.env.LANTERN_SECOND_DEVELOPER_PASSWORD }
   ].filter((account:any) => account.username || account.email || account.password);
   for (const account of accounts) {
