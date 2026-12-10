@@ -113,6 +113,21 @@ export default function StudioScreen(){
  }
  function update(patch:Partial<SceneObject>){if(!selected)return;setObjects(items=>items.map(item=>item.id===selected?{...item,...patch}:item));setSaved(false);}
  const active=objects.find(item=>item.id===selected);
+ useEffect(()=>{
+  if(Platform.OS!=="web"||typeof window==="undefined")return;
+  const onKeyDown=(event:KeyboardEvent)=>{
+   const target=event.target as HTMLElement|null;
+   if(target&&["INPUT","TEXTAREA"].includes(target.tagName))return;
+   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();if(world&&!busy)void save();return;}
+   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();duplicate();return;}
+   if(event.key==="Delete"||event.key==="Backspace"){if(active){event.preventDefault();removeSelected();}return;}
+   if(event.key==="1")setMode("translate");
+   else if(event.key==="2")setMode("rotate");
+   else if(event.key==="3")setMode("scale");
+  };
+  window.addEventListener("keydown",onKeyDown);
+  return()=>window.removeEventListener("keydown",onKeyDown);
+ },[world,busy,active]);
  function duplicate(){
   if(!active)return;const copy={...active,id:makeId(),name:active.name+" 복사",x:active.x+4,z:active.z+4};
   setObjects(items=>[...items,copy]);setSelected(copy.id);setSaved(false);
@@ -194,7 +209,7 @@ export default function StudioScreen(){
       {!preview&&<View style={s.transformTools}><Pressable onPress={()=>setSnapEnabled(value=>!value)} style={[s.transformButton,snapEnabled&&s.transformActive]}><Text style={[s.transformLabel,snapEnabled&&s.transformLabelActive]}>{snapEnabled?"스냅 ON":"스냅 OFF"}</Text></Pressable>{(["translate","rotate","scale"] as TransformMode[]).map(item=><Pressable key={item} onPress={()=>setMode(item)} style={[s.transformButton,mode===item&&s.transformActive]}><Text style={[s.transformLabel,mode===item&&s.transformLabelActive]}>{item==="translate"?"이동":item==="rotate"?"회전":"크기"}</Text></Pressable>)}</View>}
      </View>
      <View style={s.viewportWrap}>{preview?<WorldRuntime objects={objects as RuntimeObject[]}/>:<StudioViewport objects={objects as ViewportObject[]} selected={selected} onSelect={setSelected} mode={mode} onTransform={applyTransform}/>}</View>
-     <View style={s.viewportFooter}><Text style={s.panelHint}>LANTERN 3D EDITOR</Text><Text style={s.panelHint}>X / Y / Z · {preview?"PLAY MODE":mode.toUpperCase()}</Text></View>
+     <View style={s.viewportFooter}><Text style={s.panelHint}>LANTERN 3D EDITOR · Ctrl+D 복제 · Del 삭제 · Ctrl+S 저장</Text><Text style={s.panelHint}>1 이동 · 2 회전 · 3 크기</Text></View>
     </View>
     <View style={[s.inspector,{width:compact?"100%":250}]}>
      <View style={s.panelHeader}><Text style={s.panelTitle}>속성</Text>{active&&<Text style={s.panelHint}>{active.type.toUpperCase()}</Text>}</View>
