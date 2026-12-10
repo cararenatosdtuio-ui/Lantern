@@ -152,7 +152,9 @@ app.post("/api/v1/auth/password-reset/request", async (req, res) => {
   const email = parsed.data.email.trim().toLowerCase();
   const user = await pool.query("SELECT id,email FROM users WHERE lower(email)=$1", [email]);
   if (!user.rowCount) return res.json(generic);
-  if (!process.env.RESEND_API_KEY || !process.env.PASSWORD_RESET_FROM) {
+  const brevoKey = process.env.BREVO_API_KEY;
+  const resendKey = process.env.RESEND_API_KEY;
+  if (!process.env.PASSWORD_RESET_FROM || (!brevoKey && !resendKey)) {
     console.error("Password reset email is not configured.");
     return res.status(503).json({ error: "PASSWORD_RESET_EMAIL_NOT_CONFIGURED", message: "비밀번호 찾기 이메일 서비스가 아직 설정되지 않았습니다." });
   }
@@ -162,16 +164,28 @@ app.post("/api/v1/auth/password-reset/request", async (req, res) => {
   await pool.query("INSERT INTO password_reset_tokens(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 minutes')", [user.rows[0].id, tokenHash]);
   const origin = (process.env.SITE_ORIGIN || "https://lantern-platform.onrender.com").replace(/\/$/, "");
   const resetUrl = origin + "/auth?resetToken=" + rawToken;
-  const emailResponse = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.PASSWORD_RESET_FROM,
-      to: [user.rows[0].email],
-      subject: "LANTERN 비밀번호 재설정",
-      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#20172b"><h1>LANTERN</h1><h2>비밀번호 재설정</h2><p>아래 버튼을 눌러 새 비밀번호를 설정하세요. 이 링크는 30분 동안 유효하며 한 번만 사용할 수 있습니다.</p><p><a href="${resetUrl}" style="display:inline-block;padding:14px 22px;background:#a77bea;color:#170f23;text-decoration:none;border-radius:8px;font-weight:bold">비밀번호 재설정</a></p><p>요청하지 않았다면 이 이메일을 무시하세요.</p></div>`
-    })
-  });
+  const htmlContent = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#20172b"><h1>LANTERN</h1><h2>비밀번호 재설정</h2><p>아래 버튼을 눌러 새 비밀번호를 설정하세요. 이 링크는 30분 동안 유효하며 한 번만 사용할 수 있습니다.</p><p><a href="${resetUrl}" style="display:inline-block;padding:14px 22px;background:#a77bea;color:#170f23;text-decoration:none;border-radius:8px;font-weight:bold">비밀번호 재설정</a></p><p>요청하지 않았다면 이 이메일을 무시하세요.</p></div>`;
+  const emailResponse = brevoKey
+    ? await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": brevoKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sender: { email: process.env.PASSWORD_RESET_FROM, name: "LANTERN" },
+          to: [{ email: user.rows[0].email }],
+          subject: "LANTERN 비밀번호 재설정",
+          htmlContent
+        })
+      })
+    : await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: process.env.PASSWORD_RESET_FROM,
+          to: [user.rows[0].email],
+          subject: "LANTERN 비밀번호 재설정",
+          html: htmlContent
+        })
+      });
   if (!emailResponse.ok) {
     await pool.query("DELETE FROM password_reset_tokens WHERE token_hash=$1", [tokenHash]);
     console.error("Password reset email provider rejected request:", emailResponse.status);
