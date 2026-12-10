@@ -104,6 +104,7 @@ export default function Home() {
         <Pressable style={s.topLinkActive}><Text style={s.topLinkActiveText}>둘러보기</Text></Pressable>
         <Pressable onPress={()=>go("/studio")}><Text style={s.topLink}>제작 스튜디오</Text></Pressable>
         <Pressable onPress={()=>go("/community")}><Text style={s.topLink}>커뮤니티</Text></Pressable>
+        <Pressable onPress={()=>go("/market")}><Text style={s.topLink}>마켓</Text></Pressable>
         <Pressable onPress={()=>go("/wallet")}><Text style={s.topLink}>LC 지갑</Text></Pressable>
       </View>}
       <View style={s.topRight}>
@@ -124,6 +125,7 @@ export default function Home() {
         <Text style={s.sideLabel}>CREATE</Text>
         <Pressable style={s.sideItem} onPress={()=>go("/studio")}><Ionicons name="cube-outline" size={19} color="#92889F"/><Text style={s.sideText}>Studio 열기</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/community")}><Ionicons name="chatbubbles-outline" size={19} color="#92889F"/><Text style={s.sideText}>크리에이터</Text></Pressable>
+        <Pressable style={s.sideItem} onPress={()=>go("/market")}><Ionicons name="storefront-outline" size={19} color="#92889F"/><Text style={s.sideText}>크리에이터 마켓</Text></Pressable>
         <Pressable style={s.sideItem} onPress={()=>go("/wallet")}><Ionicons name="wallet-outline" size={19} color="#92889F"/><Text style={s.sideText}>LC 지갑</Text></Pressable>
         <View style={s.sidebarBottom}>
           <View style={s.sidebarPromo}><Ionicons name="rocket-outline" size={22} color="#D2B3FF"/><Text style={s.promoTitle}>너의 세계를 시작해</Text><Text style={s.promoBody}>아이디어를 월드로 만들어 보세요.</Text><Pressable onPress={()=>go("/studio")} style={s.promoButton}><Text style={s.promoButtonText}>만들기 시작</Text></Pressable></View>
@@ -196,6 +198,7 @@ export default function Home() {
       <Pressable style={s.mobileNavItem}><Ionicons name="compass" size={21} color="#D5BCFF"/><Text style={s.mobileActive}>둘러보기</Text></Pressable>
       <Pressable style={s.mobileNavItem} onPress={()=>go("/studio")}><Ionicons name="cube-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>만들기</Text></Pressable>
       <Pressable style={s.mobileNavItem} onPress={()=>go("/community")}><Ionicons name="people-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>커뮤니티</Text></Pressable>
+      <Pressable style={s.mobileNavItem} onPress={()=>go("/market")}><Ionicons name="storefront-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>마켓</Text></Pressable>
       <Pressable style={s.mobileNavItem} onPress={()=>go("/download")}><Ionicons name="download-outline" size={21} color="#8E849A"/><Text style={s.mobileText}>앱</Text></Pressable>
     </View>}
   </SafeAreaView>;
