@@ -5,7 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 
 export type SceneObject = {
-  id:string; type:"Block"|"Sphere"|"Cylinder"|"Cone"|"Wedge"|"Plane"|"Spawn"|"Light"; name:string;
+  id:string; type:"Baseplate"|"Block"|"Sphere"|"Cylinder"|"Cone"|"Wedge"|"Plane"|"Spawn"|"Light"; name:string;
   x:number;y:number;z:number;sx:number;sy:number;sz:number;color:string;
   rx?:number;ry?:number;rz?:number;roughness?:number;metalness?:number;opacity?:number;
 };
@@ -62,6 +62,14 @@ export default function StudioViewport({objects,selected,onSelect,mode="translat
       if(item.type==="Plane")mesh.rotation.x+=-Math.PI/2;
       mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.sceneId=item.id;
       content.add(mesh);byId.set(item.id,mesh);pickables.push(mesh);
+      if(item.type==="Baseplate"){
+        const divisions=Math.max(4,Math.round(Math.min(item.sx,item.sz)/4));
+        const plateGrid=new THREE.GridHelper(Math.min(item.sx,item.sz),divisions,"#40596D","#7891A2");
+        plateGrid.position.set(item.x,item.y+item.sy/2+.012,item.z);
+        const gridMaterials=Array.isArray(plateGrid.material)?plateGrid.material:[plateGrid.material];
+        gridMaterials.forEach(m=>{m.transparent=true;m.opacity=.62;});
+        content.add(plateGrid);
+      }
       if(item.type==="Light"){const point=new THREE.PointLight(item.color,18,16);mesh.add(point);}
     }
 
