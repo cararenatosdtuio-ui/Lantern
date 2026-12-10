@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
 type Post = { id:string; body:string; created_at:string; author_id:string; username:string; display_name?:string; comment_count:number };
 export default function CommunityScreen(){
   const router=useRouter();
