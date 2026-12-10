@@ -42,7 +42,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
       pool.query("SELECT balance,updated_at FROM wallet_accounts WHERE user_id=$1", [userId(req)]),
       pool.query("SELECT role FROM users WHERE id=$1", [userId(req)])
     ]);
-    const unlimited = ["developer", "admin"].includes(profile.rows[0]?.role);
+    const unlimited = profile.rows[0]?.role === "developer";
     return res.json({ currency: "LC", balance: unlimited ? "INF" : Number(result.rows[0].balance), unlimited, cashConversion: false, transfersEnabled: false, packages });
   });
 
@@ -127,7 +127,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
         );
         if (prior.rowCount) {
           const profile = await client.query("SELECT role FROM users WHERE id=$1", [userId(req)]);
-          return { duplicate: true, transaction: prior.rows[0], unlimited: ["developer", "admin"].includes(profile.rows[0]?.role) };
+          return { duplicate: true, transaction: prior.rows[0], unlimited: profile.rows[0]?.role === "developer" };
         }
         const itemResult = await client.query("SELECT id,title,price_lc FROM coin_store_items WHERE id=$1 AND active=true FOR SHARE", [parsed.data.itemId]);
         if (!itemResult.rowCount) throw new Error("ITEM_NOT_AVAILABLE");
@@ -136,7 +136,7 @@ export function registerWalletRoutes(app: Express, pool: Pool | null, auth: Auth
         const account = await client.query("SELECT balance FROM wallet_accounts WHERE user_id=$1 FOR UPDATE", [userId(req)]);
         if (!account.rowCount) throw new Error("WALLET_NOT_FOUND");
         const profile = await client.query("SELECT role FROM users WHERE id=$1", [userId(req)]);
-        const unlimited = ["developer", "admin"].includes(profile.rows[0]?.role);
+        const unlimited = profile.rows[0]?.role === "developer";
         const balance = Number(account.rows[0].balance);
         if (!unlimited && balance < price) throw new Error("INSUFFICIENT_LC");
         const nextBalance = unlimited ? balance : balance - price;
