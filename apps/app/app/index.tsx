@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useRouter } from "expo-router";
 import { ScrollView, View, Text, Pressable, TextInput, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -11,6 +12,7 @@ const games = [
 const tabs = ["Discover", "Avatar", "Studio", "Community"];
 
 export default function Home() {
+  const router = useRouter();
   const [tab, setTab] = useState("Discover");
   const [query, setQuery] = useState("");
   const { width } = useWindowDimensions();
@@ -20,7 +22,7 @@ export default function Home() {
     <View style={s.header}>
       <View style={s.brand}><View style={s.logo}><Text style={s.logoText}>♧</Text></View><Text style={s.brandText}>LANTERN</Text></View>
       {!compact && <View style={s.nav}>{tabs.map(t => <Pressable key={t} onPress={() => setTab(t)}><Text style={[s.navText, tab === t && s.active]}>{t}</Text></Pressable>)}</View>}
-      <Pressable style={s.sign}><Text style={s.signText}>Sign in</Text></Pressable>
+      <Pressable style={s.sign} onPress={() => router.push("/wallet")}><Text style={s.signText}>LC Wallet</Text></Pressable>
     </View>
     <ScrollView contentContainerStyle={s.content}>
       <View style={s.hero}>
