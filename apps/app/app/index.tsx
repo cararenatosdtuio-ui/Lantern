@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import {
-  ScrollView, View, Text, Pressable, TextInput, StyleSheet,
-  useWindowDimensions, Platform
+  ScrollView, View, Text, Pressable, TextInput, StyleSheet, ActivityIndicator,
+  useWindowDimensions
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,6 +24,18 @@ const categories = [
   {name:"소셜",icon:"people-outline"},
   {name:"창작",icon:"color-wand-outline"}
 ];
+const API = process.env.EXPO_PUBLIC_API_URL || "https://lantern-api-tir3.onrender.com";
+type PublishedGame = typeof worlds[number] & { creator?: string };
+function genreLabel(value: string) {
+  switch (value) {
+    case "ADVENTURE": return "어드벤처";
+    case "ACTION": return "액션";
+    case "RACING": return "레이싱";
+    case "SIMULATION": return "시뮬레이션";
+    case "ROLEPLAY": return "소셜";
+    default: return "창작";
+  }
+}
 
 function Brand({small=false}:{small?:boolean}) {
   return <View style={s.brand}>
@@ -58,11 +70,31 @@ export default function Home() {
   const router=useRouter();
   const [query,setQuery]=useState("");
   const [category,setCategory]=useState("전체");
+  const [publishedGames,setPublishedGames]=useState<PublishedGame[]>([]);
+  const [loadingGames,setLoadingGames]=useState(true);
+  const [gamesError,setGamesError]=useState("");
   const {width}=useWindowDimensions();
   const compact=width<760;
   const columns=width>1180?4:width>900?3:width>620?2:1;
-  const filtered=useMemo(()=>worlds.filter(w=>(category==="전체"||w.genre===category)&&
-    (w.title.toLowerCase().includes(query.toLowerCase())||w.subtitle.toLowerCase().includes(query.toLowerCase())||w.genre.includes(query))),[query,category]);
+  const loadGames=useCallback(async()=>{
+    setLoadingGames(true);setGamesError("");
+    try{
+      const response=await fetch(API+"/api/v1/games");
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.message||data.error||"월드 목록을 불러오지 못했어요.");
+      const items=Array.isArray(data.items)?data.items:[];
+      const mapped:PublishedGame[]=data.source==="database"?items.map((item:any)=>{
+        const label=genreLabel(String(item.genre||"OTHER"));
+        const template=worlds.find(w=>w.genre===label)||worlds[0];
+        return {...template,id:String(item.id),title:String(item.title||"이름 없는 월드"),subtitle:String(item.description||"크리에이터가 만든 새로운 월드"),genre:label,status:"공개됨",creator:String(item.creator||"Creator")};
+      }):[];
+      setPublishedGames(mapped);
+    }catch(error:any){setGamesError(error.message||"월드 목록을 불러오지 못했어요.");setPublishedGames([]);}
+    finally{setLoadingGames(false);}
+  },[]);
+  useEffect(()=>{loadGames();},[loadGames]);
+  const filtered=useMemo(()=>publishedGames.filter(w=>(category==="전체"||w.genre===category)&&
+    (w.title.toLowerCase().includes(query.toLowerCase())||w.subtitle.toLowerCase().includes(query.toLowerCase())||w.genre.includes(query))),[query,category,publishedGames]);
   const go=(path:string)=>router.push(path as never);
 
   return <SafeAreaView style={s.safe}>
@@ -138,17 +170,18 @@ export default function Home() {
         <View style={s.worldSection}>
           <SectionTitle eyebrow="PICKED FOR YOU" title="지금 만나볼 월드" more="전체 보기" onMore={()=>setCategory("전체")}/>
           <View style={s.worldGrid}>
-            {filtered.map((w,i)=><Pressable key={w.id} onPress={()=>go("/auth")} style={[s.worldCard,{width:columns===1?"100%":columns===2?"48.5%":columns===3?"31.8%":"23.8%"}]}>
+            {filtered.map((w,i)=><Pressable key={w.id} onPress={()=>go("/play?id="+encodeURIComponent(w.id))} style={[s.worldCard,{width:columns===1?"100%":columns===2?"48.5%":columns===3?"31.8%":"23.8%"}]}>
               <Artwork world={w}/>
               <View style={s.worldMeta}>
                 <View style={s.worldNameRow}><Text style={s.worldName}>{w.title}</Text><Ionicons name="ellipsis-horizontal" size={18} color="#887E96"/></View>
                 <Text style={s.worldSubtitle}>{w.subtitle}</Text>
-                <View style={s.worldFoot}><View style={s.genreBadge}><Text style={s.genreBadgeText}>{w.genre}</Text></View><Text style={s.comingSoon}>출시 준비 중</Text></View>
+                <View style={s.worldFoot}><View style={s.genreBadge}><Text style={s.genreBadgeText}>{w.genre}</Text></View><Text style={s.comingSoon}>지금 플레이하기 ›</Text></View>
               </View>
             </Pressable>)}
           </View>
-          {filtered.length===0&&<View style={s.empty}><Ionicons name="search-outline" size={30} color="#766B85"/><Text style={s.emptyText}>검색 결과가 없습니다.</Text></View>}
-          <Text style={s.disclaimer}>현재 표시된 월드는 디자인 미리보기이며, 실제 플레이 가능한 공개 월드는 준비 중입니다.</Text>
+          {loadingGames&&<View style={s.empty}><ActivityIndicator color="#B98AFF"/><Text style={s.emptyText}>공개된 월드를 불러오는 중...</Text></View>}
+          {!loadingGames&&!!gamesError&&<View style={s.empty}><Ionicons name="cloud-offline-outline" size={30} color="#766B85"/><Text style={s.emptyText}>{gamesError}</Text><Pressable onPress={()=>loadGames()}><Text style={s.moreText}>다시 불러오기 ↻</Text></Pressable></View>}
+          {!loadingGames&&!gamesError&&filtered.length===0&&<View style={s.empty}><Ionicons name="planet-outline" size={30} color="#766B85"/><Text style={s.emptyText}>{publishedGames.length===0?"아직 공개된 월드가 없어요. 첫 월드를 만들어 공개해 보세요.":"검색 결과가 없습니다."}</Text></View>}
         </View>
 
         <View style={s.creatorBanner}>
