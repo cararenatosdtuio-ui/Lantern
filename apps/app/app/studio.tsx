@@ -50,7 +50,7 @@ export default function StudioScreen(){
  const [revisions,setRevisions]=useState<Revision[]>([]);const [mode,setMode]=useState<TransformMode>("translate");
  const [title,setTitle]=useState("나의 첫 번째 월드");const [description,setDescription]=useState("LANTERN Studio에서 만든 나만의 세계");
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [saved,setSaved]=useState(false);
- const [preview,setPreview]=useState(false);const [showHistory,setShowHistory]=useState(false);const [snapEnabled,setSnapEnabled]=useState(true);const [moveSnap,setMoveSnap]=useState(1);const [sizeSnap,setSizeSnap]=useState(1);const [rotateSnap,setRotateSnap]=useState(15);
+ const [preview,setPreview]=useState(false);const [testRig,setTestRig]=useState<"R6"|"R15">("R6");const [showHistory,setShowHistory]=useState(false);const [snapEnabled,setSnapEnabled]=useState(true);const [moveSnap,setMoveSnap]=useState(1);const [sizeSnap,setSizeSnap]=useState(1);const [rotateSnap,setRotateSnap]=useState(15);
 
  useEffect(()=>{let active=true;AsyncStorage.getItem("lantern.auth.token").then(async savedToken=>{
   if(!active||!savedToken)return;setToken(savedToken);
@@ -213,8 +213,12 @@ export default function StudioScreen(){
        <Pressable onPress={()=>setRotateSnap(value=>[5,15,30,45,90][([5,15,30,45,90].indexOf(value)+1)%5])} style={s.transformButton}><Text style={s.transformLabel}>회전 {rotateSnap}°</Text></Pressable>
        {(["translate","rotate","scale"] as TransformMode[]).map(item=><Pressable key={item} onPress={()=>setMode(item)} style={[s.transformButton,mode===item&&s.transformActive]}><Text style={[s.transformLabel,mode===item&&s.transformLabelActive]}>{item==="translate"?"이동 도구":item==="rotate"?"회전 도구":"크기 도구"}</Text></Pressable>)}
       </View>}
+      {preview&&<View style={s.transformTools}>
+       <Text style={s.panelHint}>테스트 리그</Text>
+       {(["R6","R15"] as const).map(rig=><Pressable key={rig} onPress={()=>setTestRig(rig)} style={[s.transformButton,testRig===rig&&s.transformActive]}><Text style={[s.transformLabel,testRig===rig&&s.transformLabelActive]}>{rig}</Text></Pressable>)}
+      </View>}
      </View>
-     <View style={s.viewportWrap}>{preview?<WorldRuntime objects={objects as RuntimeObject[]}/>:<StudioViewport objects={objects as ViewportObject[]} selected={selected} onSelect={setSelected} mode={mode} onTransform={applyTransform}/>}</View>
+     <View style={s.viewportWrap}>{preview?<WorldRuntime objects={objects as RuntimeObject[]} avatarRig={testRig}/>:<StudioViewport objects={objects as ViewportObject[]} selected={selected} onSelect={setSelected} mode={mode} onTransform={applyTransform}/>}</View>
      <View style={s.viewportFooter}><Text style={s.panelHint}>우클릭 드래그: 카메라 회전 · 좌클릭: 선택/편집 · 휠: 줌</Text><Text style={s.panelHint}>스터드 단위 · Ctrl+S 저장</Text></View>
     </View>
     <View style={[s.inspector,{width:compact?"100%":250}]}>
