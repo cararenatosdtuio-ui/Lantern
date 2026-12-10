@@ -1,0 +1,31 @@
+name: LANTERN Windows desktop build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: npm install
+      - name: Build Windows installer
+        working-directory: apps/desktop
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LANTERN-Windows-Installer
+          path: apps/desktop/dist/*.exe
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: apps/desktop/dist/*.exe
+          generate_release_notes: true
