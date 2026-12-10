@@ -17,6 +17,14 @@ CREATE TABLE IF NOT EXISTS coin_topup_orders (
 );
 CREATE INDEX IF NOT EXISTS coin_topup_orders_user_created_idx ON coin_topup_orders(user_id,created_at DESC);
 
+CREATE TABLE IF NOT EXISTS coin_store_items (
+  id TEXT PRIMARY KEY,
+  title VARCHAR(120) NOT NULL,
+  price_lc BIGINT NOT NULL CHECK (price_lc > 0),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS wallet_ledger (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
