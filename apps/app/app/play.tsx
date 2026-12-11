@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -11,6 +11,7 @@ type Game = {
   playable?: boolean; verified_at?: string|null; concurrent_players?: number; scene_data?: { version?: number; objects?: RuntimeObject[] } | null;
 };
 type Message = { id: string; body: string; username: string; created_at: string };
+type PresencePlayer = { id: string; username: string; display_name?: string | null; x: number; z: number };
 
 export default function PlayScreen() {
   const router = useRouter();
@@ -25,6 +26,10 @@ export default function PlayScreen() {
   const [busy, setBusy] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [remotePlayers, setRemotePlayers] = useState<PresencePlayer[]>([]);
+  const positionRef = useRef({ x: 0, z: 0 });
+  const sessionKey = useRef(Date.now().toString(36) + Math.random().toString(36).slice(2, 18));
+  const onPositionChange = useCallback((position: { x: number; z: number }) => { positionRef.current = position; }, []);
 
   const loadMessages = useCallback(async (bearer: string) => {
     if (!id || !bearer) return;
@@ -113,15 +118,31 @@ export default function PlayScreen() {
 
   useEffect(() => {
     if (!token || !id || !game) return;
-    const sessionKey = Date.now().toString(36) + Math.random().toString(36).slice(2, 18);
     const ping = () => fetch(API + "/api/v1/worlds/" + encodeURIComponent(id) + "/presence", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ sessionKey })
+      body: JSON.stringify({ sessionKey: sessionKey.current, x: positionRef.current.x, z: positionRef.current.z })
     }).catch(() => {});
     ping();
-    const timer = setInterval(ping, 30000);
+    const timer = setInterval(ping, 5000);
     return () => clearInterval(timer);
+  }, [token, id, !!game]);
+
+  useEffect(() => {
+    if (!token || !id || !game) return;
+    let active = true;
+    const refreshPlayers = async () => {
+      try {
+        const response = await fetch(API + "/api/v1/worlds/" + encodeURIComponent(id) + "/presence", {
+          headers: { Authorization: "Bearer " + token }
+        });
+        const data = await response.json();
+        if (active && response.ok) setRemotePlayers(data.items || []);
+      } catch {}
+    };
+    refreshPlayers();
+    const timer = setInterval(refreshPlayers, 5000);
+    return () => { active = false; clearInterval(timer); };
   }, [token, id, !!game]);
 
   const objects = game?.scene_data?.objects || [];
@@ -136,10 +157,10 @@ export default function PlayScreen() {
         <Text style={s.eyebrow}>NOW EXPLORING</Text>
         <Text style={s.title}>{game.title}{game.verified_at?"  ":""}</Text>
         <Text style={s.description}>{game.description || "크리에이터가 만든 LANTERN 월드입니다."}</Text>
-        <View style={s.meta}><Text style={s.metaText}>{game.genre}</Text><Text style={s.metaText}>제작자 · {game.creator || "LANTERN Creator"}</Text><Text style={s.metaText}>{objects.length}개 오브젝트</Text><Text style={s.metaText}>동시 접속 {Number(game.concurrent_players||0).toLocaleString()}명</Text></View>
+        <View style={s.meta}><Text style={s.metaText}>{game.genre}</Text><Text style={s.metaText}>제작자 · {game.creator || "LANTERN Creator"}</Text><Text style={s.metaText}>{objects.length}개 오브젝트</Text><Text style={s.metaText}>동시 접속 {Number(game.concurrent_players||0).toLocaleString()}명 · 다른 플레이어 {remotePlayers.length}명</Text></View>
         <View style={s.gamePanel}>
           <View style={s.runtimeHeader}><Text style={s.runtimeTitle}>월드 플레이</Text><Text style={s.runtimeHint}>PC: WASD / 방향키 · Space 점프 · 드래그 회전</Text></View>
-          {objects.length > 0 ? <WorldRuntime objects={objects} avatarRig={avatarRig}/> : <View style={s.empty}><Text style={s.emptyTitle}>월드에 아직 오브젝트가 없어요.</Text><Text style={s.muted}>제작자가 Studio에서 오브젝트를 추가하고 새 버전으로 저장하면 이곳에서 플레이할 수 있어요.</Text></View>}
+          {objects.length > 0 ? <WorldRuntime objects={objects} avatarRig={avatarRig} remotePlayers={remotePlayers} onPositionChange={onPositionChange}/> : <View style={s.empty}><Text style={s.emptyTitle}>월드에 아직 오브젝트가 없어요.</Text><Text style={s.muted}>제작자가 Studio에서 오브젝트를 추가하고 새 버전으로 저장하면 이곳에서 플레이할 수 있어요.</Text></View>}
         </View>
         <View style={s.chatPanel}>
           <View style={s.chatHeading}><Text style={s.sectionTitle}>월드 채팅</Text><Text style={s.muted}>10초마다 새 메시지 확인</Text></View>

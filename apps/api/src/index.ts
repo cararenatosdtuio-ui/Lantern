@@ -391,20 +391,45 @@ app.post("/api/v1/worlds/:id/messages", auth, async (req,res) => {
 // Presence heartbeat: one active row per authenticated account and world.
 app.post("/api/v1/worlds/:id/presence", auth, async (req, res) => {
   if (!pool) return dbRequired(res);
-  const parsed = z.object({ sessionKey: z.string().trim().min(12).max(80).regex(/^[a-zA-Z0-9_-]+$/) }).safeParse(req.body);
+  const parsed = z.object({
+    sessionKey: z.string().trim().min(12).max(80).regex(/^[a-zA-Z0-9_-]+$/),
+    x: z.number().finite().min(-70).max(70).default(0),
+    z: z.number().finite().min(-70).max(70).default(0)
+  }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "INVALID_PRESENCE_SESSION" });
   const userId = (req as any).user.sub;
   const result = await pool.query(
-    `INSERT INTO world_presence(world_id,user_id,session_key,last_seen)
-     SELECT id,$2,$3,NOW() FROM worlds
+    `INSERT INTO world_presence(world_id,user_id,session_key,last_seen,position_x,position_z)
+     SELECT id,$2,$3,NOW(),$4,$5 FROM worlds
      WHERE id=$1 AND ((visibility='public' AND status='published') OR owner_id=$2)
      ON CONFLICT (world_id,user_id) WHERE user_id IS NOT NULL
-     DO UPDATE SET session_key=EXCLUDED.session_key,last_seen=NOW()
+     DO UPDATE SET session_key=EXCLUDED.session_key,last_seen=NOW(),
+       position_x=EXCLUDED.position_x,position_z=EXCLUDED.position_z
      RETURNING world_id,last_seen`,
-    [req.params.id, userId, parsed.data.sessionKey]
+    [req.params.id, userId, parsed.data.sessionKey, parsed.data.x, parsed.data.z]
   );
   if (!result.rowCount) return res.status(404).json({ error: "WORLD_NOT_FOUND" });
   return res.json({ ok: true, last_seen: result.rows[0].last_seen });
+});
+
+app.get("/api/v1/worlds/:id/presence", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const userId = (req as any).user.sub;
+  const access = await pool.query(
+    "SELECT id FROM worlds WHERE id=$1 AND ((visibility='public' AND status='published') OR owner_id=$2)",
+    [req.params.id, userId]
+  );
+  if (!access.rowCount) return res.status(404).json({ error: "WORLD_NOT_FOUND" });
+  const result = await pool.query(
+    `SELECT p.user_id AS id,u.username,u.display_name,p.position_x AS x,p.position_z AS z
+     FROM world_presence p JOIN users u ON u.id=p.user_id
+     WHERE p.world_id=$1 AND p.user_id<>$2
+       AND p.last_seen>=NOW()-INTERVAL '90 seconds'
+       AND u.deleted_at IS NULL AND u.banned_at IS NULL
+     ORDER BY p.last_seen DESC LIMIT 30`,
+    [req.params.id, userId]
+  );
+  return res.json({ items: result.rows });
 });
 
 // KRW bank transfer is the sole enabled checkout method. Orders are pending until verified.

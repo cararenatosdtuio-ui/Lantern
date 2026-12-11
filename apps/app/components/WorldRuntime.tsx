@@ -8,10 +8,11 @@ export type RuntimeObject={
   x:number;y:number;z:number;sx:number;sy:number;sz:number;color:string;
   rx?:number;ry?:number;rz?:number;roughness?:number;metalness?:number;opacity?:number;
 };
-type Props={objects:RuntimeObject[];avatarRig?:'R6'|'R15'};
+type RemotePlayer={id:string;username:string;display_name?:string|null;x:number;z:number};
+type Props={objects:RuntimeObject[];avatarRig?:'R6'|'R15';remotePlayers?:RemotePlayer[];onPositionChange?:(position:{x:number;z:number})=>void};
 type RuntimeScene={
   gl:any;renderer:THREE.WebGLRenderer;scene:THREE.Scene;camera:THREE.PerspectiveCamera;
-  world:THREE.Group;player:THREE.Group;frame:number;
+  world:THREE.Group;player:THREE.Group;remotePlayers:Map<string,THREE.Group>;frame:number;
 };
 const geometryFor=(item:RuntimeObject):THREE.BufferGeometry=>{
   switch(item.type){
@@ -94,7 +95,7 @@ function fillAvatar(player:THREE.Group,rig:"R6"|"R15"){
   }
 }
 
-export default function WorldRuntime({objects,avatarRig="R6"}:Props){
+export default function WorldRuntime({objects,avatarRig="R6",remotePlayers=[],onPositionChange}:Props){
   const latestRig=useRef<"R6"|"R15">(avatarRig);latestRig.current=avatarRig;
   const runtime=useRef<RuntimeScene|null>(null);
   const latest=useRef(objects);latest.current=objects;
@@ -107,7 +108,7 @@ export default function WorldRuntime({objects,avatarRig="R6"}:Props){
     renderer.setPixelRatio(1);renderer.setSize(gl.drawingBufferWidth,gl.drawingBufferHeight,false);renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;
     const scene=new THREE.Scene();scene.background=new THREE.Color("#11101D");scene.fog=new THREE.Fog("#11101D",55,150);
     const camera=new THREE.PerspectiveCamera(62,gl.drawingBufferWidth/Math.max(gl.drawingBufferHeight,1),.1,350);
-    const state:RuntimeScene={gl,renderer,scene,camera,world:new THREE.Group(),player:new THREE.Group(),frame:0};
+    const state:RuntimeScene={gl,renderer,scene,camera,world:new THREE.Group(),player:new THREE.Group(),remotePlayers:new Map(),frame:0};
     scene.add(new THREE.HemisphereLight(0xE2D8FF,0x282238,1.8));
     const sun=new THREE.DirectionalLight(0xFFFFFF,2.1);sun.position.set(10,20,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:"#252236",roughness:.94}));
@@ -124,6 +125,23 @@ export default function WorldRuntime({objects,avatarRig="R6"}:Props){
 
   useEffect(()=>{if(runtime.current)fillWorld(runtime.current,objects);},[objects]);
   useEffect(()=>{if(runtime.current)fillAvatar(runtime.current.player,avatarRig);},[avatarRig]);
+  useEffect(()=>{
+    const state=runtime.current;if(!state)return;
+    const active=new Set(remotePlayers.map(player=>player.id));
+    for(const [id,group] of state.remotePlayers){
+      if(active.has(id))continue;
+      state.scene.remove(group);clearGroup(group);state.remotePlayers.delete(id);
+    }
+    for(const player of remotePlayers){
+      let group=state.remotePlayers.get(player.id);
+      if(!group){
+        group=new THREE.Group();fillAvatar(group,latestRig.current);
+        state.remotePlayers.set(player.id,group);state.scene.add(group);
+      }
+      group.position.set(player.x,0,player.z);
+    }
+  },[remotePlayers,avatarRig]);
+  useEffect(()=>{onPositionChange?.(position);},[position,onPositionChange]);
   useEffect(()=>()=>{const state=runtime.current;if(!state)return;cancelAnimationFrame(state.frame);state.renderer.dispose();state.scene.traverse(node=>{const mesh=node as THREE.Mesh;mesh.geometry?.dispose();const material=mesh.material;if(Array.isArray(material))material.forEach(part=>part.dispose());else material?.dispose();});runtime.current=null;},[]);
 
   const move=(dx:number,dz:number)=>{
