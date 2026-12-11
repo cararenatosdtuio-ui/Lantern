@@ -66,6 +66,21 @@ export default function PlayScreen() {
     return () => { active = false; };
   }, [id]);
 
+  // Refresh the world detail periodically so the account-level active-player count stays current.
+  useEffect(() => {
+    if (!id || !game) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const response = await fetch(API + "/api/v1/games/" + encodeURIComponent(id));
+        const data = await response.json();
+        if (active && response.ok) setGame(data);
+      } catch {}
+    };
+    const timer = setInterval(refresh, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [id, !!game]);
+
   useEffect(() => {
     if (!token || !id) return;
     let active = true;
