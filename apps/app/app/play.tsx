@@ -159,7 +159,7 @@ export default function PlayScreen() {
         <Text style={s.description}>{game.description || "크리에이터가 만든 LANTERN 월드입니다."}</Text>
         <View style={s.meta}><Text style={s.metaText}>{game.genre}</Text><Text style={s.metaText}>제작자 · {game.creator || "LANTERN Creator"}</Text><Text style={s.metaText}>{objects.length}개 오브젝트</Text><Text style={s.metaText}>동시 접속 {Number(game.concurrent_players||0).toLocaleString()}명 · 다른 플레이어 {remotePlayers.length}명</Text></View>
         <View style={s.gamePanel}>
-          <View style={s.runtimeHeader}><Text style={s.runtimeTitle}>월드 플레이</Text><Text style={s.runtimeHint}>PC: WASD / 방향키 · Space 점프 · 드래그 회전</Text></View>
+          <View style={s.runtimeHeader}><Text style={s.runtimeTitle}>월드 플레이</Text><Text style={s.runtimeHint}>PC: WASD / 방향키 · 화면 방향 패드</Text></View>
           {objects.length > 0 ? <WorldRuntime objects={objects} avatarRig={avatarRig} remotePlayers={remotePlayers} onPositionChange={onPositionChange}/> : <View style={s.empty}><Text style={s.emptyTitle}>월드에 아직 오브젝트가 없어요.</Text><Text style={s.muted}>제작자가 Studio에서 오브젝트를 추가하고 새 버전으로 저장하면 이곳에서 플레이할 수 있어요.</Text></View>}
         </View>
         <View style={s.chatPanel}>
