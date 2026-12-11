@@ -144,7 +144,7 @@ export default function WorldRuntime({objects,avatarRig="R6",remotePlayers=[],on
   useEffect(()=>{onPositionChange?.(position);},[position,onPositionChange]);
   useEffect(()=>()=>{const state=runtime.current;if(!state)return;cancelAnimationFrame(state.frame);state.renderer.dispose();state.scene.traverse(node=>{const mesh=node as THREE.Mesh;mesh.geometry?.dispose();const material=mesh.material;if(Array.isArray(material))material.forEach(part=>part.dispose());else material?.dispose();});runtime.current=null;},[]);
 
-  const move=(dx:number,dz:number)=>{
+  const move=useCallback((dx:number,dz:number)=>{
     const state=runtime.current;if(!state)return;
     setPosition(current=>{
       let x=THREE.MathUtils.clamp(current.x+dx,-70,70),z=THREE.MathUtils.clamp(current.z+dz,-70,70);
@@ -160,7 +160,24 @@ export default function WorldRuntime({objects,avatarRig="R6",remotePlayers=[],on
       state.camera.position.x+=shiftX;state.camera.position.z+=shiftZ;state.camera.lookAt(x,1,z);
       return {x,z};
     });
-  };
+  },[]);
+
+  useEffect(()=>{
+    if(typeof window==="undefined")return;
+    const onKeyDown=(event:KeyboardEvent)=>{
+      const target=event.target as HTMLElement|null;
+      if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
+      if(event.altKey||event.ctrlKey||event.metaKey)return;
+      switch(event.key.toLowerCase()){
+        case "w":case "arrowup":event.preventDefault();move(0,-2);break;
+        case "s":case "arrowdown":event.preventDefault();move(0,2);break;
+        case "a":case "arrowleft":event.preventDefault();move(-2,0);break;
+        case "d":case "arrowright":event.preventDefault();move(2,0);break;
+      }
+    };
+    window.addEventListener("keydown",onKeyDown);
+    return()=>window.removeEventListener("keydown",onKeyDown);
+  },[move]);
 
   return <View style={{backgroundColor:"#10101B",borderRadius:12,padding:12,minHeight:430}}>
     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:9}}>
