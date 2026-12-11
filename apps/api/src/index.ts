@@ -14,6 +14,8 @@ import { registerPlatformFeatureRoutes } from "./platform-features.js";
 import { registerRewardCodeRoutes } from "./reward-codes.js";
 
 const app = express();
+// Render terminates TLS and forwards one trusted proxy hop; this is required for accurate client IP rate limiting.
+app.set("trust proxy", 1);
 const port = Number(process.env.API_PORT || 4000);
 const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined, max: 10 }) : null;
 const JWT_SECRET = process.env.JWT_SECRET;
