@@ -388,6 +388,25 @@ app.post("/api/v1/worlds/:id/messages", auth, async (req,res) => {
   return r.rowCount ? res.status(201).json({message:r.rows[0]}) : res.status(404).json({error:"WORLD_NOT_FOUND"});
 });
 
+// Presence heartbeat: one active row per authenticated account and world.
+app.post("/api/v1/worlds/:id/presence", auth, async (req, res) => {
+  if (!pool) return dbRequired(res);
+  const parsed = z.object({ sessionKey: z.string().trim().min(12).max(80).regex(/^[a-zA-Z0-9_-]+$/) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "INVALID_PRESENCE_SESSION" });
+  const userId = (req as any).user.sub;
+  const result = await pool.query(
+    `INSERT INTO world_presence(world_id,user_id,session_key,last_seen)
+     SELECT id,$2,$3,NOW() FROM worlds
+     WHERE id=$1 AND ((visibility='public' AND status='published') OR owner_id=$2)
+     ON CONFLICT (world_id,user_id) WHERE user_id IS NOT NULL
+     DO UPDATE SET session_key=EXCLUDED.session_key,last_seen=NOW()
+     RETURNING world_id,last_seen`,
+    [req.params.id, userId, parsed.data.sessionKey]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "WORLD_NOT_FOUND" });
+  return res.json({ ok: true, last_seen: result.rows[0].last_seen });
+});
+
 // KRW bank transfer is the sole enabled checkout method. Orders are pending until verified.
 app.post("/api/v1/payments/orders", auth, async (req,res) => {
   if (!pool) return dbRequired(res);
